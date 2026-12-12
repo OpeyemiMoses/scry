@@ -1,0 +1,51 @@
+{
+  "name": "scry",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Scry — Verifiable Market Intelligence Network on Solana powered by CoinGecko API",
+  "packageManager": "pnpm@9.15.4",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build": "pnpm -r --workspace-concurrency=4 build",
+    "typecheck": "pnpm -r --workspace-concurrency=4 typecheck",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "db:generate": "pnpm --filter @scry/database db:generate",
+    "db:migrate": "pnpm --filter @scry/database db:migrate",
+    "db:push": "pnpm --filter @scry/database db:push",
+    "db:seed": "pnpm --filter @scry/database db:seed",
+    "api:dev": "pnpm --filter @scry/api dev",
+    "worker:dev": "pnpm --filter @scry/worker dev",
+    "clean": "pnpm -r exec rm -rf dist .turbo"
+  },
+  "pnpm": {
+    "overrides": {
+      "uuid": "^9.0.1",
+      "cookie": "^1.0.2"
+    }
+  },
+  "devDependencies": {
+    "@scry/analysts": "workspace:*",
+    "@scry/api": "workspace:*",
+    "@scry/database": "workspace:*",
+    "@scry/evaluation": "workspace:*",
+    "@scry/evidence": "workspace:*",
+    "@scry/market-data": "workspace:*",
+    "@scry/reputation": "workspace:*",
+    "@scry/research": "workspace:*",
+    "@scry/sdk": "workspace:*",
+    "@scry/shared": "workspace:*",
+    "@scry/solana": "workspace:*",
+    "@scry/validation": "workspace:*",
+    "@solana/web3.js": "^1.98.0",
+    "@types/node": "^22.10.0",
+    "bs58": "^6.0.0",
+    "dotenv": "^16.4.7",
+    "tsx": "^4.19.2",
+    "tweetnacl": "^1.0.3",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

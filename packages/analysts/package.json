@@ -1,0 +1,22 @@
+{
+  "name": "@scry/analysts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "tsc --noEmit",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@scry/database": "workspace:*",
+    "@scry/shared": "workspace:*",
+    "@scry/validation": "workspace:*",
+    "groq-sdk": "^0.9.0",
+    "zod": "^3.24.1"
+  }
+}

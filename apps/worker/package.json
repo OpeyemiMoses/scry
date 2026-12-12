@@ -1,0 +1,24 @@
+{
+  "name": "@scry/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "scripts": {
+    "build": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts"
+  },
+  "dependencies": {
+    "@scry/database": "workspace:*",
+    "@scry/evaluation": "workspace:*",
+    "@scry/market-data": "workspace:*",
+    "@scry/reputation": "workspace:*",
+    "@scry/research": "workspace:*",
+    "@scry/shared": "workspace:*",
+    "@scry/solana": "workspace:*",
+    "bullmq": "^5.34.3",
+    "ioredis": "^5.4.2"
+  }
+}

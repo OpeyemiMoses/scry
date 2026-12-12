@@ -1,0 +1,664 @@
+import type { FastifyInstance } from 'fastify';
+import crypto from 'node:crypto';
+import { PublicKey } from '@solana/web3.js';
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+  hashCanonicalObject,
+  sha256Hex,
+} from '@scry/shared';
+import { createDossierSchema } from '@scry/validation';
+import {
+  getDb,
+  eq,
+  desc,
+  asc,
+  dossiers,
+  dossierVersions,
+  dossierRevisions,
+  dossierPublications,
+  dossierCommitments,
+  dossierComments,
+  evidenceSnapshots,
+  evidenceRecords,
+  evidenceMerkleRoots,
+  analystSubmissions,
+  judgeVerdicts,
+  researchInquiries,
+  researchRuns,
+  chainRecords,
+  transactionRecords,
+  commitmentRecords,
+} from '@scry/database';
+import { verifySnapshotIntegrity } from '@scry/evidence';
+import {
+  SolanaCommitmentClient,
+  buildCommitEvidenceRootIx,
+  buildRegisterDossierIx,
+  buildRegisterDossierVersionIx,
+  deriveDossierPda,
+  getExplorerAddressUrl,
+  getExplorerTxUrl,
+} from '@scry/solana';
+import { requireAuth, requireScope, optionalAuth, assertOrgMember } from '../middleware/auth.js';
+
+export async function registerDossierRoutes(app: FastifyInstance) {
+  const db = getDb();
+
+  app.post('/api/v1/dossiers', { preHandler: requireScope('dossiers:write') }, async (req, reply) => {
+    const parsed = createDossierSchema.safeParse(req.body);
+    if (!parsed.success) throw new ValidationError('Invalid dossier payload', parsed.error.flatten());
+    const d = parsed.data;
+
+    if (d.isSponsored && !d.sponsorDisclosure) {
+      throw new ValidationError('Sponsored research requires mandatory sponsorDisclosure text');
+    }
+
+    const slug = `${d.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 70)}-${crypto.randomBytes(4).toString('hex')}`;
+    const [created] = await db
+      .insert(dossiers)
+      .values({
+        authorUserId: req.auth!.userId,
+        organizationId: d.organizationId ?? null,
+        inquiryId: d.inquiryId ?? null,
+        runId: d.runId ?? null,
+        slug,
+        title: d.title,
+        category: d.category,
+        executiveSummary: d.executiveSummary,
+        primaryQuestion: d.primaryQuestion,
+        assets: d.assets as Record<string, unknown>[],
+        methodology: d.methodology,
+        verdict: d.verdict,
+        confidence: d.confidence,
+        risks: d.risks,
+        invalidationConditions: d.invalidationConditions,
+        visibility: d.visibility,
+        isSponsored: d.isSponsored,
+        sponsorDisclosure: d.sponsorDisclosure ?? null,
+        publicationState: 'draft',
+      })
+      .returning();
+
+    const evidenceRootHash = sha256Hex(`manual_dossier:${created!.id}`);
+    const { canonical, hashHex } = hashCanonicalObject({
+      schemaVersion: '1.0.0',
+      dossierId: created!.id,
+      version: 1,
+      title: d.title,
+      executiveSummary: d.executiveSummary,
+      verdict: d.verdict,
+      confidence: d.confidence,
+    });
+
+    await db.insert(dossierVersions).values({
+      dossierId: created!.id,
+      versionNumber: 1,
+      canonicalPayload: canonical,
+      contentHash: hashHex,
+      evidenceRootHash,
+      changeSummary: 'Initial manual dossier draft',
+      createdByUserId: req.auth!.userId,
+    });
+
+    return reply.status(201).send({ ok: true, data: created });
+  });
+
+  app.get('/api/v1/dossiers', { preHandler: optionalAuth }, async (req) => {
+    const q = req.query as { category?: string; state?: string; limit?: string };
+    const rows = await db
+      .select()
+      .from(dossiers)
+      .orderBy(desc(dossiers.createdAt))
+      .limit(Math.min(Number(q.limit || 50), 100));
+
+    const visible = rows.filter((d) => {
+      if (d.visibility !== 'public' && d.authorUserId !== req.auth?.userId) return false;
+      if (q.category && d.category !== q.category) return false;
+      if (q.state && d.publicationState !== q.state) return false;
+      return true;
+    });
+    return { ok: true, data: visible };
+  });
+
+  app.get('/api/v1/dossiers/:id', { preHandler: optionalAuth }, async (req) => {
+    const { id } = req.params as { id: string };
+    const [dossier] = await db.select().from(dossiers).where(eq(dossiers.id, id));
+    if (!dossier) throw new NotFoundError('Dossier', id);
+
+    if (dossier.visibility !== 'public' && dossier.authorUserId !== req.auth?.userId) {
+      const orgOk = dossier.organizationId && req.auth
+        ? await assertOrgMember(req.auth.userId, dossier.organizationId)
+        : false;
+      if (!orgOk) throw new ForbiddenError('Private dossier cannot be accessed');
+    }
+
+    const versions = await db
+      .select()
+      .from(dossierVersions)
+      .where(eq(dossierVersions.dossierId, id))
+      .orderBy(desc(dossierVersions.versionNumber));
+    const commitments = await db.select().from(dossierCommitments).where(eq(dossierCommitments.dossierId, id));
+    const comments = await db
+      .select()
+      .from(dossierComments)
+      .where(eq(dossierComments.dossierId, id))
+      .orderBy(asc(dossierComments.createdAt));
+    const evidence = dossier.evidenceSnapshotId
+      ? await db.select().from(evidenceRecords).where(eq(evidenceRecords.snapshotId, dossier.evidenceSnapshotId))
+      : [];
+    const analystSubs = dossier.runId
+      ? await db.select().from(analystSubmissions).where(eq(analystSubmissions.runId, dossier.runId))
+      : [];
+    const [verdict] = dossier.verdictId
+      ? await db.select().from(judgeVerdicts).where(eq(judgeVerdicts.id, dossier.verdictId))
+      : [];
+
+    return {
+      ok: true,
+      data: {
+        ...dossier,
+        versions,
+        commitments,
+        comments,
+        evidence,
+        analystSubmissions: analystSubs,
+        judgeVerdict: verdict ?? null,
+      },
+    };
+  });
+
+  /**
+   * Append-only dossier revision: published dossiers are NEVER silently overwritten.
+   */
+  app.post('/api/v1/dossiers/:id/revisions', { preHandler: requireScope('dossiers:write') }, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const [dossier] = await db.select().from(dossiers).where(eq(dossiers.id, id));
+    if (!dossier) throw new NotFoundError('Dossier', id);
+    if (dossier.authorUserId !== req.auth!.userId) {
+      throw new ForbiddenError('Only the dossier author can publish a correction/revision');
+    }
+
+    const body = (req.body || {}) as { executiveSummary?: string; reason?: string; risks?: string[]; invalidationConditions?: string[] };
+    if (!body.reason || body.reason.length < 10) {
+      throw new ValidationError('A clear revision reason (>=10 chars) is required; original versions remain immutable.');
+    }
+
+    const [prevVersion] = await db
+      .select()
+      .from(dossierVersions)
+      .where(eq(dossierVersions.dossierId, id))
+      .orderBy(desc(dossierVersions.versionNumber))
+      .limit(1);
+
+    const newVersionNum = dossier.currentVersion + 1;
+    const newSummary = body.executiveSummary ?? dossier.executiveSummary;
+    const newRisks = body.risks ?? dossier.risks;
+    const newInvalidation = body.invalidationConditions ?? dossier.invalidationConditions;
+
+    const { canonical, hashHex } = hashCanonicalObject({
+      schemaVersion: '1.0.0',
+      dossierId: dossier.id,
+      version: newVersionNum,
+      previousVersionHash: prevVersion?.contentHash ?? null,
+      title: dossier.title,
+      executiveSummary: newSummary,
+      verdict: dossier.verdict,
+      confidence: dossier.confidence,
+      risks: newRisks,
+      invalidationConditions: newInvalidation,
+      revisionReason: body.reason,
+    });
+
+    const [createdVer] = await db
+      .insert(dossierVersions)
+      .values({
+        dossierId: id,
+        versionNumber: newVersionNum,
+        previousVersionId: prevVersion?.id ?? null,
+        canonicalPayload: canonical,
+        contentHash: hashHex,
+        evidenceRootHash: prevVersion?.evidenceRootHash ?? sha256Hex(id),
+        changeSummary: body.reason,
+        createdByUserId: req.auth!.userId,
+      })
+      .returning();
+
+    await db.insert(dossierRevisions).values({
+      dossierId: id,
+      fromVersion: dossier.currentVersion,
+      toVersion: newVersionNum,
+      reason: body.reason,
+      diffSummary: { previousHash: prevVersion?.contentHash, newHash: hashHex },
+      authorUserId: req.auth!.userId,
+    });
+
+    await db
+      .update(dossiers)
+      .set({
+        executiveSummary: newSummary,
+        risks: newRisks,
+        invalidationConditions: newInvalidation,
+        currentVersion: newVersionNum,
+        updatedAt: new Date(),
+      })
+      .where(eq(dossiers.id, id));
+
+    return reply.status(201).send({ ok: true, data: createdVer });
+  });
+
+  /**
+   * Publish dossier & commit cryptographic hashes onto Solana Devnet.
+   * Enforces privacy guard: private/organization dossiers CANNOT be committed publicly onchain.
+   */
+  app.post('/api/v1/dossiers/:id/publish', { preHandler: requireScope('dossiers:write') }, async (req) => {
+    const { id } = req.params as { id: string };
+    const body = (req.body || {}) as {
+      mode?: 'prepare_wallet_tx' | 'confirm_wallet_tx' | 'commit_authority';
+      walletAddress?: string;
+      txSignature?: string;
+    };
+
+    const [dossier] = await db.select().from(dossiers).where(eq(dossiers.id, id));
+    if (!dossier) throw new NotFoundError('Dossier', id);
+    if (dossier.authorUserId !== req.auth!.userId && req.auth!.role !== 'platform_admin') {
+      throw new ForbiddenError('Only the dossier author can publish');
+    }
+    if (dossier.visibility === 'private' || dossier.visibility === 'organization') {
+      throw new ForbiddenError(
+        'Private or organization research cannot be committed to the public Solana ledger. Explicitly change visibility to public first.'
+      );
+    }
+
+    const [latestVer] = await db
+      .select()
+      .from(dossierVersions)
+      .where(eq(dossierVersions.dossierId, id))
+      .orderBy(desc(dossierVersions.versionNumber))
+      .limit(1);
+    if (!latestVer) throw new ConflictError('Dossier has no version snapshot');
+
+    const solana = new SolanaCommitmentClient();
+    const [dossierPda] = deriveDossierPda(id, solana.programId);
+
+    // Mode 1: Prepare unsigned Solana transaction for user wallet signing
+    if (body.mode === 'prepare_wallet_tx') {
+      if (!body.walletAddress) throw new ValidationError('walletAddress required for prepare_wallet_tx');
+      const author = new PublicKey(body.walletAddress);
+      const ixs = [];
+      if (latestVer.versionNumber === 1) {
+        const { instruction } = buildRegisterDossierIx({
+          author,
+          dossierId: id,
+          evidenceRootHashHex: latestVer.evidenceRootHash,
+          contentHashHex: latestVer.contentHash,
+          programId: solana.programId,
+        });
+        ixs.push(instruction);
+      } else {
+        const { instruction } = buildRegisterDossierVersionIx({
+          author,
+          dossierId: id,
+          newVersion: latestVer.versionNumber,
+          newContentHashHex: latestVer.contentHash,
+          newEvidenceRootHashHex: latestVer.evidenceRootHash,
+          programId: solana.programId,
+        });
+        ixs.push(instruction);
+      }
+      const unsigned = await solana.buildUnsignedTransaction(author, ixs);
+      return {
+        ok: true,
+        data: {
+          mode: 'prepare_wallet_tx',
+          network: solana.network,
+          programId: solana.programId.toBase58(),
+          pdaAddress: dossierPda.toBase58(),
+          contentHash: latestVer.contentHash,
+          evidenceRootHash: latestVer.evidenceRootHash,
+          ...unsigned,
+        },
+      };
+    }
+
+    // Mode 2: Confirm user-signed txSignature onchain
+    if (body.mode === 'confirm_wallet_tx') {
+      if (!body.txSignature || !body.walletAddress) {
+        throw new ValidationError('txSignature and walletAddress are required');
+      }
+      const onchain = await solana.fetchDossierOnchain(id);
+      if (!onchain || onchain.contentHash !== latestVer.contentHash) {
+        throw new ConflictError('Onchain Solana PDA commitment does not match dossier content hash yet');
+      }
+      await db.insert(dossierCommitments).values({
+        dossierId: id,
+        dossierVersionId: latestVer.id,
+        network: solana.network,
+        programId: solana.programId.toBase58(),
+        pdaAddress: onchain.pda,
+        authorWallet: body.walletAddress,
+        contentHash: latestVer.contentHash,
+        evidenceRootHash: latestVer.evidenceRootHash,
+        txSignature: body.txSignature,
+        status: 'confirmed',
+      });
+      await db
+        .update(dossiers)
+        .set({ publicationState: 'published', publishedAt: new Date(), updatedAt: new Date() })
+        .where(eq(dossiers.id, id));
+      return {
+        ok: true,
+        data: {
+          published: true,
+          network: solana.network,
+          pdaAddress: onchain.pda,
+          txSignature: body.txSignature,
+          explorerTxUrl: getExplorerTxUrl(body.txSignature, solana.network),
+          explorerPdaUrl: getExplorerAddressUrl(onchain.pda, solana.network),
+        },
+      };
+    }
+
+    // Mode 3: Commit directly using configured Devnet publisher authority (for automated/server-published agent dossiers)
+    const authority = solana.loadAuthorityKeypair();
+    const instructions = [];
+
+    if (dossier.evidenceSnapshotId && latestVer.versionNumber === 1) {
+      const [snap] = await db.select().from(evidenceSnapshots).where(eq(evidenceSnapshots.id, dossier.evidenceSnapshotId));
+      const existingEvOnchain = await solana.fetchEvidenceRootOnchain(dossier.evidenceSnapshotId);
+      if (snap && !existingEvOnchain) {
+        const { instruction: evIx, pda: evPda } = buildCommitEvidenceRootIx({
+          author: authority.publicKey,
+          snapshotId: snap.id,
+          merkleRootHex: snap.merkleRoot,
+          leafCount: snap.recordCount,
+          programId: solana.programId,
+        });
+        instructions.push(evIx);
+        await db
+          .update(evidenceMerkleRoots)
+          .set({ onchainAddress: evPda.toBase58(), committedAt: new Date() })
+          .where(eq(evidenceMerkleRoots.snapshotId, snap.id));
+      }
+    }
+
+    if (latestVer.versionNumber === 1) {
+      const { instruction } = buildRegisterDossierIx({
+        author: authority.publicKey,
+        dossierId: id,
+        evidenceRootHashHex: latestVer.evidenceRootHash,
+        contentHashHex: latestVer.contentHash,
+        programId: solana.programId,
+      });
+      instructions.push(instruction);
+    } else {
+      const { instruction } = buildRegisterDossierVersionIx({
+        author: authority.publicKey,
+        dossierId: id,
+        newVersion: latestVer.versionNumber,
+        newContentHashHex: latestVer.contentHash,
+        newEvidenceRootHashHex: latestVer.evidenceRootHash,
+        programId: solana.programId,
+      });
+      instructions.push(instruction);
+    }
+
+    const txResult = await solana.sendWithKeypair(authority, instructions);
+
+    await db.insert(dossierPublications).values({
+      dossierId: id,
+      dossierVersionId: latestVer.id,
+      publishedByUserId: req.auth!.userId,
+      visibility: dossier.visibility,
+    });
+
+    await db.insert(dossierCommitments).values({
+      dossierId: id,
+      dossierVersionId: latestVer.id,
+      network: solana.network,
+      programId: solana.programId.toBase58(),
+      pdaAddress: dossierPda.toBase58(),
+      authorWallet: authority.publicKey.toBase58(),
+      contentHash: latestVer.contentHash,
+      evidenceRootHash: latestVer.evidenceRootHash,
+      txSignature: txResult.signature,
+      slot: txResult.slot,
+      status: 'confirmed',
+    });
+
+    await db.insert(transactionRecords).values({
+      network: solana.network,
+      signature: txResult.signature,
+      instructionName: latestVer.versionNumber === 1 ? 'register_dossier' : 'register_dossier_version',
+      signerWallet: authority.publicKey.toBase58(),
+      status: 'confirmed',
+      slot: txResult.slot,
+      confirmedAt: new Date(),
+      metadata: { dossierId: id, version: latestVer.versionNumber },
+    });
+
+    await db
+      .insert(chainRecords)
+      .values({
+        network: solana.network,
+        programId: solana.programId.toBase58(),
+        recordType: 'dossier',
+        offchainId: id,
+        pdaAddress: dossierPda.toBase58(),
+        authorWallet: authority.publicKey.toBase58(),
+        contentHash: latestVer.contentHash,
+        evidenceRootHash: latestVer.evidenceRootHash,
+        txSignature: txResult.signature,
+        slot: txResult.slot,
+      })
+      .onConflictDoNothing();
+
+    await db.insert(commitmentRecords).values({
+      entityType: 'dossier',
+      entityId: id,
+      network: solana.network,
+      pdaAddress: dossierPda.toBase58(),
+      txSignature: txResult.signature,
+      contentHash: latestVer.contentHash,
+      evidenceRootHash: latestVer.evidenceRootHash,
+      verifiedOnchain: true,
+      lastVerifiedAt: new Date(),
+    });
+
+    if (dossier.evidenceSnapshotId) {
+      await db
+        .update(evidenceMerkleRoots)
+        .set({ txSignature: txResult.signature, committedAt: new Date() })
+        .where(eq(evidenceMerkleRoots.snapshotId, dossier.evidenceSnapshotId));
+    }
+
+    await db
+      .update(dossiers)
+      .set({ publicationState: 'published', publishedAt: new Date(), updatedAt: new Date() })
+      .where(eq(dossiers.id, id));
+
+    return {
+      ok: true,
+      data: {
+        published: true,
+        network: solana.network,
+        programId: solana.programId.toBase58(),
+        pdaAddress: dossierPda.toBase58(),
+        txSignature: txResult.signature,
+        slot: txResult.slot,
+        contentHash: latestVer.contentHash,
+        evidenceRootHash: latestVer.evidenceRootHash,
+        explorerTxUrl: txResult.explorerUrl,
+        explorerPdaUrl: getExplorerAddressUrl(dossierPda.toBase58(), solana.network),
+      },
+    };
+  });
+
+  /**
+   * Independent Cryptographic Verification:
+   * Recomputes offchain dossier SHA-256 + every evidence leaf hash + Merkle root
+   * and compares directly against the live Solana Devnet PDA account.
+   */
+  app.get('/api/v1/dossiers/:id/verify', async (req) => {
+    const { id } = req.params as { id: string };
+    const [dossier] = await db.select().from(dossiers).where(eq(dossiers.id, id));
+    if (!dossier) throw new NotFoundError('Dossier', id);
+
+    const [latestVer] = await db
+      .select()
+      .from(dossierVersions)
+      .where(eq(dossierVersions.dossierId, id))
+      .orderBy(desc(dossierVersions.versionNumber))
+      .limit(1);
+    if (!latestVer) throw new NotFoundError('Dossier version', id);
+
+    const recomputedDossierHash = sha256Hex(Buffer.from(latestVer.canonicalPayload, 'utf8'));
+    const offchainHashMatch = recomputedDossierHash === latestVer.contentHash;
+
+    const evidenceReport = dossier.evidenceSnapshotId
+      ? await verifySnapshotIntegrity(dossier.evidenceSnapshotId)
+      : null;
+
+    const solana = new SolanaCommitmentClient();
+    const onchainDossier = await solana.fetchDossierOnchain(id);
+    const onchainEvidence = dossier.evidenceSnapshotId
+      ? await solana.fetchEvidenceRootOnchain(dossier.evidenceSnapshotId)
+      : null;
+
+    const onchainContentMatch = Boolean(onchainDossier && onchainDossier.contentHash === recomputedDossierHash);
+    const onchainEvidenceMatch = Boolean(
+      onchainDossier &&
+        evidenceReport &&
+        onchainDossier.evidenceRootHash === evidenceReport.recomputedMerkleRoot
+    );
+
+    const commitments = await db.select().from(dossierCommitments).where(eq(dossierCommitments.dossierId, id));
+
+    return {
+      ok: true,
+      data: {
+        dossierId: id,
+        version: latestVer.versionNumber,
+        verified: offchainHashMatch && (evidenceReport ? evidenceReport.valid : true) && onchainContentMatch && (!evidenceReport || onchainEvidenceMatch),
+        checks: {
+          offchainCanonicalHashMatch: offchainHashMatch,
+          evidenceMerkleIntegrityValid: evidenceReport?.valid ?? null,
+          onchainAccountFound: Boolean(onchainDossier),
+          onchainContentHashMatch: onchainContentMatch,
+          onchainEvidenceRootMatch: onchainEvidenceMatch,
+        },
+        hashes: {
+          storedContentHash: latestVer.contentHash,
+          recomputedContentHash: recomputedDossierHash,
+          storedEvidenceRoot: latestVer.evidenceRootHash,
+          recomputedEvidenceRoot: evidenceReport?.recomputedMerkleRoot ?? null,
+        },
+        solana: {
+          network: solana.network,
+          programId: solana.programId.toBase58(),
+          onchainDossier,
+          onchainEvidence,
+          commitments: commitments.map((c) => ({
+            ...c,
+            explorerTxUrl: getExplorerTxUrl(c.txSignature, solana.network),
+            explorerPdaUrl: getExplorerAddressUrl(c.pdaAddress, solana.network),
+          })),
+        },
+        evidenceReport,
+      },
+    };
+  });
+
+  /**
+   * Full Research Reconstruction using preserved snapshots (never substitutes live data).
+   */
+  app.get('/api/v1/dossiers/:id/reconstruct', async (req) => {
+    const { id } = req.params as { id: string };
+    const [dossier] = await db.select().from(dossiers).where(eq(dossiers.id, id));
+    if (!dossier) throw new NotFoundError('Dossier', id);
+
+    const [inquiry] = dossier.inquiryId
+      ? await db.select().from(researchInquiries).where(eq(researchInquiries.id, dossier.inquiryId))
+      : [];
+    const [run] = dossier.runId
+      ? await db.select().from(researchRuns).where(eq(researchRuns.id, dossier.runId))
+      : [];
+    const subs = dossier.runId
+      ? await db.select().from(analystSubmissions).where(eq(analystSubmissions.runId, dossier.runId))
+      : [];
+    const [verdict] = dossier.verdictId
+      ? await db.select().from(judgeVerdicts).where(eq(judgeVerdicts.id, dossier.verdictId))
+      : [];
+    const evidence = dossier.evidenceSnapshotId
+      ? await db.select().from(evidenceRecords).where(eq(evidenceRecords.snapshotId, dossier.evidenceSnapshotId))
+      : [];
+    const versions = await db
+      .select()
+      .from(dossierVersions)
+      .where(eq(dossierVersions.dossierId, id))
+      .orderBy(asc(dossierVersions.versionNumber));
+    const revisions = await db
+      .select()
+      .from(dossierRevisions)
+      .where(eq(dossierRevisions.dossierId, id))
+      .orderBy(asc(dossierRevisions.createdAt));
+
+    return {
+      ok: true,
+      data: {
+        reconstructionMode: 'preserved_input_reconstruction',
+        epistemicNotice:
+          'Evidence hashes and Merkle roots are deterministically recomputable from preserved CoinGecko snapshots. LLM analyst and judge outputs are preserved original model executions (probabilistic models are not claimed to replay identically).',
+        dossier,
+        originalInquiry: inquiry ?? null,
+        executionRun: run ?? null,
+        preservedEvidenceSnapshot: evidence.map((e) => ({
+          evidenceCode: e.evidenceCode,
+          source: e.source,
+          sourceEndpoint: e.sourceEndpoint,
+          requestTimestamp: e.requestTimestamp,
+          sourceTimestamp: e.sourceTimestamp,
+          retrievalTimestamp: e.retrievalTimestamp,
+          contentHash: e.contentHash,
+          normalizedPayload: e.normalizedPayload,
+        })),
+        analystCouncilOutputs: subs.map((s) => ({
+          id: s.id,
+          role: s.role,
+          kind: s.kind,
+          provider: s.provider,
+          modelId: s.modelId,
+          promptTemplateVersion: s.promptTemplateVersion,
+          conclusion: s.conclusion,
+          recommendedVerdict: s.recommendedVerdict,
+          confidence: s.confidence,
+          unsupportedClaimsCount: s.unsupportedClaimsCount,
+          evidenceReferences: s.evidenceReferences,
+          contentHash: s.contentHash,
+          createdAt: s.createdAt,
+        })),
+        judgeVerdict: verdict ?? null,
+        versionHistory: versions,
+        revisions,
+      },
+    };
+  });
+
+  app.post('/api/v1/dossiers/:id/comments', { preHandler: requireAuth }, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const body = (req.body || {}) as { body?: string; parentCommentId?: string };
+    if (!body.body || body.body.trim().length < 2) throw new ValidationError('Comment body is required');
+    const [comment] = await db
+      .insert(dossierComments)
+      .values({
+        dossierId: id,
+        authorUserId: req.auth!.userId,
+        parentCommentId: body.parentCommentId ?? null,
+        body: body.body.trim(),
+      })
+      .returning();
+    return reply.status(201).send({ ok: true, data: comment });
+  });
+}

@@ -1,0 +1,240 @@
+import type { FastifyInstance } from 'fastify';
+import crypto from 'node:crypto';
+import {
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+  hashCanonicalObject,
+} from '@scry/shared';
+import {
+  createInquirySchema,
+  analystStructuredOutputSchema,
+} from '@scry/validation';
+import {
+  getDb,
+  eq,
+  desc,
+  asc,
+  inArray,
+  researchInquiries,
+  researchRuns,
+  researchRunEvents,
+  analystSubmissions,
+  judgeVerdicts,
+  analysts,
+  evidenceRecords,
+} from '@scry/database';
+import { ResearchOrchestrator } from '@scry/research';
+import { auditAnalystClaims } from '@scry/analysts';
+import { requireScope, optionalAuth, assertOrgMember } from '../middleware/auth.js';
+
+export async function registerResearchRoutes(
+  app: FastifyInstance,
+  orchestrator: ResearchOrchestrator,
+  enqueueResearch?: (data: { inquiryId: string; runId: string }) => Promise<void>
+) {
+  const db = getDb();
+
+  app.post('/api/v1/research/inquiries', { preHandler: requireScope('research:write') }, async (req, reply) => {
+    const parsed = createInquirySchema.safeParse(req.body);
+    if (!parsed.success) throw new ValidationError('Invalid inquiry payload', parsed.error.flatten());
+    const data = parsed.data;
+
+    if (data.organizationId) {
+      const isMember = await assertOrgMember(req.auth!.userId, data.organizationId);
+      if (!isMember) throw new ForbiddenError('Not a member of specified organization');
+    }
+
+    let selectedAnalystIds = data.analystIds ?? [];
+    if (selectedAnalystIds.length === 0 && data.specialistRoles && data.specialistRoles.length > 0) {
+      const matched = await db.select().from(analysts).where(inArray(analysts.role, data.specialistRoles));
+      selectedAnalystIds = matched.map((a) => a.id);
+    }
+
+    const [created] = await db
+      .insert(researchInquiries)
+      .values({
+        authorUserId: req.auth!.userId,
+        organizationId: data.organizationId ?? null,
+        title: data.title,
+        question: data.question,
+        category: data.category,
+        decisionType: data.decisionType,
+        primaryAsset: data.primaryAsset as Record<string, unknown>,
+        comparisonAssets: data.comparisonAssets as Record<string, unknown>[],
+        network: data.network,
+        horizonHours: data.horizonHours ?? null,
+        horizonLabel: data.horizonLabel,
+        depth: data.depth,
+        requiredEvidence: data.requiredEvidence,
+        selectedAnalystIds,
+        visibility: data.visibility,
+        evaluationMethod: data.evaluationMethod ?? null,
+        targetConditions: data.targetConditions ?? null,
+        invalidationConditions: data.invalidationConditions,
+        userContext: data.userContext ?? null,
+        isHistoricalReplay: data.isHistoricalReplay,
+        historicalSnapshotTimestamp: data.historicalSnapshotTimestamp
+          ? new Date(data.historicalSnapshotTimestamp)
+          : null,
+      })
+      .returning();
+
+    return reply.status(201).send({ ok: true, data: created });
+  });
+
+  app.get('/api/v1/research/inquiries', { preHandler: optionalAuth }, async (req) => {
+    const rows = await db.select().from(researchInquiries).orderBy(desc(researchInquiries.createdAt)).limit(50);
+    const visible = rows.filter(
+      (r) => r.visibility === 'public' || r.authorUserId === req.auth?.userId
+    );
+    return { ok: true, data: visible };
+  });
+
+  app.get('/api/v1/research/inquiries/:id', { preHandler: optionalAuth }, async (req) => {
+    const { id } = req.params as { id: string };
+    const [inquiry] = await db.select().from(researchInquiries).where(eq(researchInquiries.id, id));
+    if (!inquiry) throw new NotFoundError('Research inquiry', id);
+    if (inquiry.visibility !== 'public' && inquiry.authorUserId !== req.auth?.userId) {
+      const orgOk = inquiry.organizationId && req.auth
+        ? await assertOrgMember(req.auth.userId, inquiry.organizationId)
+        : false;
+      if (!orgOk) throw new ForbiddenError('Private research inquiry');
+    }
+    const runs = await db.select().from(researchRuns).where(eq(researchRuns.inquiryId, id)).orderBy(desc(researchRuns.createdAt));
+    return { ok: true, data: { ...inquiry, runs } };
+  });
+
+  app.post('/api/v1/research/inquiries/:id/run', { preHandler: requireScope('research:write') }, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const sync = String((req.query as { sync?: string }).sync || '') === 'true';
+
+    const [inquiry] = await db.select().from(researchInquiries).where(eq(researchInquiries.id, id));
+    if (!inquiry) throw new NotFoundError('Research inquiry', id);
+    if (inquiry.authorUserId !== req.auth!.userId && req.auth!.role !== 'platform_admin') {
+      throw new ForbiddenError('Only the inquiry author can launch a research run');
+    }
+
+    const traceId = `scry_${crypto.randomBytes(8).toString('hex')}`;
+    const [run] = await db
+      .insert(researchRuns)
+      .values({
+        inquiryId: id,
+        executionTraceId: traceId,
+        status: 'queued',
+        currentStage: 'queued',
+        progressPercent: 0,
+      })
+      .returning();
+
+    if (sync || !enqueueResearch) {
+      const result = await orchestrator.executeInquiryRun(id, run!.id);
+      return reply.status(200).send({ ok: true, data: result });
+    }
+
+    await enqueueResearch({ inquiryId: id, runId: run!.id });
+    return reply.status(202).send({
+      ok: true,
+      data: {
+        runId: run!.id,
+        executionTraceId: traceId,
+        status: 'queued',
+        eventsUrl: `/api/v1/research/runs/${run!.id}/events`,
+      },
+    });
+  });
+
+  app.get('/api/v1/research/runs/:id', { preHandler: optionalAuth }, async (req) => {
+    const { id } = req.params as { id: string };
+    const [run] = await db.select().from(researchRuns).where(eq(researchRuns.id, id));
+    if (!run) throw new NotFoundError('Research run', id);
+    const [inquiry] = await db.select().from(researchInquiries).where(eq(researchInquiries.id, run.inquiryId));
+    if (inquiry && inquiry.visibility !== 'public' && inquiry.authorUserId !== req.auth?.userId) {
+      throw new ForbiddenError('Private research run');
+    }
+    return { ok: true, data: run };
+  });
+
+  app.get('/api/v1/research/runs/:id/events', { preHandler: optionalAuth }, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const accept = req.headers.accept || '';
+    const events = await db
+      .select()
+      .from(researchRunEvents)
+      .where(eq(researchRunEvents.runId, id))
+      .orderBy(asc(researchRunEvents.createdAt));
+
+    if (accept.includes('text/event-stream')) {
+      reply.raw.writeHead(200, {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache',
+        Connection: 'keep-alive',
+      });
+      for (const ev of events) {
+        reply.raw.write(`event: ${ev.eventType}\ndata: ${JSON.stringify(ev)}\n\n`);
+      }
+      reply.raw.end();
+      return reply;
+    }
+
+    return { ok: true, data: events };
+  });
+
+  app.get('/api/v1/research/runs/:id/analysts', { preHandler: optionalAuth }, async (req) => {
+    const { id } = req.params as { id: string };
+    const subs = await db
+      .select()
+      .from(analystSubmissions)
+      .where(eq(analystSubmissions.runId, id))
+      .orderBy(asc(analystSubmissions.createdAt));
+    return { ok: true, data: subs };
+  });
+
+  app.post('/api/v1/research/runs/:id/human-submission', { preHandler: requireScope('research:write') }, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const [run] = await db.select().from(researchRuns).where(eq(researchRuns.id, id));
+    if (!run) throw new NotFoundError('Research run', id);
+
+    const parsed = analystStructuredOutputSchema.safeParse(req.body);
+    if (!parsed.success) throw new ValidationError('Invalid human analyst submission', parsed.error.flatten());
+
+    const snapshotRecords = run.evidenceSnapshotId
+      ? await db.select().from(evidenceRecords).where(eq(evidenceRecords.snapshotId, run.evidenceSnapshotId))
+      : [];
+    const validCodes = new Set(snapshotRecords.map((r) => r.evidenceCode));
+    const claimAudit = auditAnalystClaims(parsed.data, validCodes);
+    const { hashHex } = hashCanonicalObject({ runId: id, userId: req.auth!.userId, output: parsed.data });
+
+    const [saved] = await db
+      .insert(analystSubmissions)
+      .values({
+        runId: id,
+        authorUserId: req.auth!.userId,
+        role: 'human_analyst',
+        kind: 'human',
+        conclusion: parsed.data.conclusion,
+        recommendedVerdict: parsed.data.recommendedVerdict,
+        confidence: parsed.data.confidence,
+        supportingArguments: parsed.data.supportingArguments,
+        contradictingArguments: parsed.data.contradictingArguments,
+        evidenceReferences: parsed.data.evidenceReferences,
+        unsupportedClaimsCount: claimAudit.unsupportedClaimsCount,
+        risks: parsed.data.risks,
+        missingInformation: parsed.data.missingInformation,
+        invalidationConditions: parsed.data.invalidationConditions,
+        suggestedEvaluationMethod: parsed.data.suggestedEvaluationMethod,
+        rawOutput: parsed.data as unknown as Record<string, unknown>,
+        contentHash: hashHex,
+      })
+      .returning();
+
+    return reply.status(201).send({ ok: true, data: { submission: saved, claimAudit } });
+  });
+
+  app.get('/api/v1/research/runs/:id/verdict', { preHandler: optionalAuth }, async (req) => {
+    const { id } = req.params as { id: string };
+    const [verdict] = await db.select().from(judgeVerdicts).where(eq(judgeVerdicts.runId, id));
+    if (!verdict) throw new NotFoundError('Judge verdict for run', id);
+    return { ok: true, data: verdict };
+  });
+}

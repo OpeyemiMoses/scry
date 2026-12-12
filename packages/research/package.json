@@ -1,0 +1,23 @@
+{
+  "name": "@scry/research",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "tsc --noEmit",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@scry/analysts": "workspace:*",
+    "@scry/database": "workspace:*",
+    "@scry/evidence": "workspace:*",
+    "@scry/market-data": "workspace:*",
+    "@scry/shared": "workspace:*",
+    "@scry/validation": "workspace:*"
+  }
+}
