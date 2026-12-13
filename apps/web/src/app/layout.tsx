@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Geist, Geist_Mono, Instrument_Serif } from 'next/font/google';
+import { ScryProviders } from '@/components/providers/ScryProviders';
 import './globals.css';
 
 const geistSans = Geist({
@@ -38,7 +39,7 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} ${instrumentSerif.variable}`}
     >
       <body className="min-h-screen bg-white text-[#16281E] antialiased selection:bg-[#4CD63C]/30 selection:text-[#0D3B22]">
-        {children}
+        <ScryProviders>{children}</ScryProviders>
       </body>
     </html>
   );
