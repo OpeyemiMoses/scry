@@ -39,17 +39,23 @@ export default function AppAnalystsPage() {
     }
     setSaving(true);
     setNotice(null);
-    const slug = `${displayName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now().toString().slice(-4)}`;
+    const cleanSlugBase = displayName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'analyst';
+    const slug = `${cleanSlugBase.slice(0, 48)}-${Date.now().toString().slice(-4)}`;
+    const descText =
+      description.trim().length >= 10
+        ? description.trim()
+        : `Independent ${role.replace(/_/g, ' ')} evaluating preserved CoinGecko evidence snapshots.`;
     const res = await clientApiFetch('/api/v1/analysts', {
       method: 'POST',
       body: JSON.stringify({
+        name: displayName.trim(),
         slug,
-        displayName: displayName.trim(),
         kind: 'ai',
         role,
-        description: description.trim() || undefined,
+        description: descText,
+        specializations: [role],
         systemPrompt,
-        modelIdentifier: 'openai/gpt-oss-120b',
+        modelId: 'openai/gpt-oss-120b',
         provider: 'groq',
         isPublic: true,
       }),

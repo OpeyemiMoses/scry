@@ -2,7 +2,7 @@
 
 import { use, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowDownRight, ArrowRight, ArrowUpRight, FlaskConical, ShieldCheck } from 'lucide-react';
+import { ArrowDownRight, ArrowRight, ArrowUpRight, Check, FlaskConical, ShieldCheck, Star } from 'lucide-react';
 import { SiteNav } from '@/components/SiteNav';
 import { SiteFooter } from '@/components/SiteFooter';
 import { MarketChart } from '@/components/app/MarketChart';
@@ -12,6 +12,7 @@ import { AssetAvatar } from '@/components/AssetAvatar';
 import { ScryButton } from '@/components/ScryButton';
 import { ScryCard } from '@/components/ScryCard';
 import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution';
+import { useScryAuth } from '@/components/providers/ScryProviders';
 import { clientApiFetch } from '@/lib/client-api';
 import { formatPct, formatUsd, type LiveDossierSummary } from '@/lib/api';
 
@@ -38,10 +39,50 @@ export default function AssetIntelligencePage({
   params: Promise<{ asset: string }>;
 }) {
   const { asset } = use(params);
+  const { user, loginWithPrivy } = useScryAuth();
   const [detail, setDetail] = useState<CoinDetailPayload | null>(null);
   const [related, setRelated] = useState<LiveDossierSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [watchlisted, setWatchlisted] = useState(false);
+  const [savingWatchlist, setSavingWatchlist] = useState(false);
+
+  const handleSaveWatchlist = async () => {
+    if (!detail) return;
+    if (!user) {
+      loginWithPrivy();
+      return;
+    }
+    setSavingWatchlist(true);
+    try {
+      const listRes = await clientApiFetch<Array<{ id: string; name: string; items?: Array<{ itemType: string; itemId: string }> }>>(
+        '/api/v1/watchlists'
+      );
+      const firstList = listRes.ok && Array.isArray(listRes.data) ? listRes.data[0] : null;
+      if (firstList) {
+        const current = firstList.items || [];
+        if (!current.some((i) => i.itemId === detail.id)) {
+          await clientApiFetch(`/api/v1/watchlists/${firstList.id}`, {
+            method: 'PATCH',
+            body: JSON.stringify({
+              items: [...current, { itemType: 'asset', itemId: detail.id }],
+            }),
+          });
+        }
+      } else {
+        await clientApiFetch('/api/v1/watchlists', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: 'My Watchlist',
+            items: [{ itemType: 'asset', itemId: detail.id }],
+          }),
+        });
+      }
+      setWatchlisted(true);
+    } finally {
+      setSavingWatchlist(false);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -136,7 +177,20 @@ export default function AssetIntelligencePage({
                 <CoinGeckoAttribution showGeckoTerminal />
               </div>
 
-              <div className="flex flex-wrap items-center gap-5">
+              <div className="flex flex-wrap items-center gap-4">
+                <button
+                  type="button"
+                  disabled={savingWatchlist}
+                  onClick={() => void handleSaveWatchlist()}
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[14px] border px-3.5 py-2.5 text-[13px] font-semibold transition-colors ${
+                    watchlisted
+                      ? 'border-[#16A34A] bg-[#EAF8EE] text-[#15803D]'
+                      : 'border-[#E6EAE7] bg-white text-[#0D3B22] hover:border-[#16A34A]'
+                  }`}
+                >
+                  {watchlisted ? <Check className="h-4 w-4" /> : <Star className="h-4 w-4 text-[#16A34A]" />}
+                  <span>{watchlisted ? 'In Watchlist' : savingWatchlist ? 'Saving...' : 'Watchlist'}</span>
+                </button>
                 <ScryButton
                   href={`/app/research/new?asset=${encodeURIComponent(detail.id)}`}
                   variant="primary"

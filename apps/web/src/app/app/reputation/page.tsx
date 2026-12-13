@@ -9,7 +9,7 @@ import { ScryCard } from '@/components/ScryCard';
 import { useScryAuth } from '@/components/providers/ScryProviders';
 import { clientApiFetch } from '@/lib/client-api';
 
-interface Rep {
+interface RepSummary {
   credibilityScore?: number;
   brierScore?: number | null;
   calibrationError?: number | null;
@@ -17,14 +17,27 @@ interface Rep {
   unresolvedCount?: number;
 }
 
+interface RepPayload {
+  summary?: RepSummary | null;
+  byCategory?: Array<{
+    id: string;
+    category: string;
+    sampleSize?: number;
+    brierScore?: number | null;
+    directionalAccuracy?: number | null;
+  }>;
+}
+
 export default function AppReputationPage() {
   const { user, openAuthModal } = useScryAuth();
-  const [rep, setRep] = useState<Rep | null>(null);
+  const [rep, setRep] = useState<RepSummary | null>(null);
 
   useEffect(() => {
     if (!user?.id) return;
-    clientApiFetch<Rep>(`/api/v1/reputation/${user.id}`).then((res) => {
-      if (res.ok && res.data) setRep(res.data);
+    clientApiFetch<RepPayload>(`/api/v1/reputation/${user.id}`).then((res) => {
+      if (res.ok && res.data) {
+        setRep(res.data.summary ?? (res.data as unknown as RepSummary));
+      }
     });
   }, [user?.id]);
 

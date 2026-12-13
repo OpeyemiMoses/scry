@@ -60,9 +60,9 @@ export default function ResearchExecutionPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
-  const { signAndSendSerializedTx, walletAddress, openAuthModal } = useScryAuth();
+  const { user, signAndSendSerializedTx, walletAddress, openAuthModal } = useScryAuth();
 
-  const [run, setRun] = useState<RunDetail | null>(null);
+  const [run, setRun] = useState<RunDetail & { inquiry?: { title?: string; question?: string } | null } | null>(null);
   const [events, setEvents] = useState<RunEvent[]>([]);
   const [submissions, setSubmissions] = useState<AnalystSubmission[]>([]);
   const [verdict, setVerdict] = useState<JudgeVerdict | null>(null);
@@ -73,6 +73,16 @@ export default function ResearchExecutionPage({
     dossierId?: string;
   } | null>(null);
   const [publishError, setPublishError] = useState<string | null>(null);
+
+  // Independent Human Analyst contribution state
+  const [humanConclusion, setHumanConclusion] = useState('');
+  const [humanVerdict, setHumanVerdict] = useState('bullish');
+  const [humanConfidence, setHumanConfidence] = useState('0.68');
+  const [humanSupport, setHumanSupport] = useState('');
+  const [humanCounter, setHumanCounter] = useState('');
+  const [humanInvalidation, setHumanInvalidation] = useState('');
+  const [submittingHuman, setSubmittingHuman] = useState(false);
+  const [humanNotice, setHumanNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -177,7 +187,58 @@ export default function ResearchExecutionPage({
     }
   };
 
-  const isRunning = !run || run.status === 'pending' || run.status === 'running';
+  const handleHumanSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) {
+      openAuthModal('wallet');
+      return;
+    }
+    if (humanConclusion.trim().length < 10) {
+      setHumanNotice('Please write at least 10 characters for your independent conclusion.');
+      return;
+    }
+    setSubmittingHuman(true);
+    setHumanNotice(null);
+    try {
+      const res = await clientApiFetch(`/api/v1/research/runs/${id}/human-submission`, {
+        method: 'POST',
+        body: JSON.stringify({
+          conclusion: humanConclusion.trim(),
+          recommendedVerdict: humanVerdict,
+          confidence: Math.min(0.99, Math.max(0.01, Number(humanConfidence) || 0.65)),
+          supportingArguments: [
+            humanSupport.trim() || 'Independent human assessment grounded in current market structure and liquidity data.',
+          ],
+          contradictingArguments: humanCounter.trim() ? [humanCounter.trim()] : [],
+          claims: [
+            {
+              claimType: 'hypothesis',
+              statement: humanConclusion.trim(),
+              evidenceIds: [],
+            },
+          ],
+          invalidationConditions: [
+            humanInvalidation.trim() || 'Material reversal in observed CoinGecko price or volume trend.',
+          ],
+        }),
+      });
+      if (res.ok) {
+        setHumanConclusion('');
+        setHumanSupport('');
+        setHumanCounter('');
+        setHumanInvalidation('');
+        setHumanNotice('Your independent human analyst submission has been recorded with timestamp and authorship.');
+        const subRes = await clientApiFetch<AnalystSubmission[]>(`/api/v1/research/runs/${id}/analysts`);
+        if (subRes.ok && Array.isArray(subRes.data)) setSubmissions(subRes.data);
+      } else {
+        setHumanNotice(res.error?.message || 'Unable to record human analyst submission.');
+      }
+    } finally {
+      setSubmittingHuman(false);
+    }
+  };
+
+  const isRunning = !run || run.status === 'queued' || run.status === 'pending' || run.status === 'running';
 
   return (
     <AppShell
@@ -382,6 +443,77 @@ export default function ResearchExecutionPage({
               )}
             </ScryCard>
           ))}
+
+          {/* Human Analyst Council Contribution Form */}
+          <ScryCard hoverable={false}>
+            <div className="text-[16px] font-semibold text-[#0D3B22]">
+              Contribute Independent Human Analysis
+            </div>
+            <p className="mt-1 text-[13px] text-[#556B5E]">
+              Any researcher on Scry can submit an independent assessment to this council run with preserved authorship and timestamp.
+            </p>
+            <form onSubmit={handleHumanSubmit} className="mt-4 space-y-3">
+              <textarea
+                rows={3}
+                required
+                value={humanConclusion}
+                onChange={(e) => setHumanConclusion(e.target.value)}
+                placeholder="State your independent conclusion based on observed market evidence..."
+                className="w-full rounded-[12px] border border-[#E6EAE7] bg-[#F8F9F8] p-3 text-[13.5px] text-[#122119] focus:border-[#16A34A] focus:bg-white focus:outline-none"
+              />
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <select
+                  value={humanVerdict}
+                  onChange={(e) => setHumanVerdict(e.target.value)}
+                  className="rounded-[12px] border border-[#E6EAE7] bg-white px-3 py-2.5 text-[13px]"
+                >
+                  <option value="bullish">Bullish</option>
+                  <option value="bearish">Bearish</option>
+                  <option value="neutral">Neutral</option>
+                  <option value="high_risk">High Risk</option>
+                  <option value="low_risk">Low Risk</option>
+                  <option value="outperform">Outperform</option>
+                  <option value="underperform">Underperform</option>
+                  <option value="insufficient_evidence">Insufficient Evidence</option>
+                </select>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  max="0.99"
+                  value={humanConfidence}
+                  onChange={(e) => setHumanConfidence(e.target.value)}
+                  placeholder="Confidence (0.01 to 0.99)"
+                  className="rounded-[12px] border border-[#E6EAE7] bg-white px-3 py-2.5 font-mono text-[13px]"
+                />
+              </div>
+              <input
+                type="text"
+                value={humanSupport}
+                onChange={(e) => setHumanSupport(e.target.value)}
+                placeholder="Primary supporting argument..."
+                className="w-full rounded-[12px] border border-[#E6EAE7] bg-white px-3.5 py-2.5 text-[13px]"
+              />
+              <input
+                type="text"
+                value={humanCounter}
+                onChange={(e) => setHumanCounter(e.target.value)}
+                placeholder="Strongest counterargument or risk (optional)..."
+                className="w-full rounded-[12px] border border-[#E6EAE7] bg-white px-3.5 py-2.5 text-[13px]"
+              />
+              <input
+                type="text"
+                value={humanInvalidation}
+                onChange={(e) => setHumanInvalidation(e.target.value)}
+                placeholder="What would invalidate your view? (optional)"
+                className="w-full rounded-[12px] border border-[#E6EAE7] bg-white px-3.5 py-2.5 text-[13px]"
+              />
+              <ScryButton type="submit" variant="primary" size="sm" className="rounded-[14px]">
+                <span>{submittingHuman ? 'Submitting...' : 'Submit Human Assessment'}</span>
+              </ScryButton>
+              {humanNotice && <p className="text-[12.5px] text-[#15803D]">{humanNotice}</p>}
+            </form>
+          </ScryCard>
         </div>
       </div>
     </AppShell>

@@ -45,23 +45,35 @@ export default function AppForecastsPage() {
       return;
     }
     setNotice(null);
-    const resolutionAt = new Date(
-      Date.now() + Math.max(1, Number(horizonDays)) * 24 * 60 * 60 * 1000
-    ).toISOString();
+    const assetMetaMap: Record<string, { symbol: string; name: string; network: string }> = {
+      solana: { symbol: 'SOL', name: 'Solana', network: 'solana' },
+      bitcoin: { symbol: 'BTC', name: 'Bitcoin', network: 'bitcoin' },
+      ethereum: { symbol: 'ETH', name: 'Ethereum', network: 'ethereum' },
+      'jupiter-exchange-solana': { symbol: 'JUP', name: 'Jupiter', network: 'solana' },
+    };
+    const meta = assetMetaMap[assetId] || { symbol: assetId.toUpperCase(), name: assetId, network: 'solana' };
+    const days = Math.max(1, Number(horizonDays) || 7);
+    const horizonSeconds = days * 24 * 60 * 60;
+    const resolutionAt = new Date(Date.now() + horizonSeconds * 1000).toISOString();
+    const prob = Math.min(0.99, Math.max(0.01, Number(confidence) || 0.65));
+    const targetNum = Number(targetPrice) || 200;
 
     const res = await clientApiFetch('/api/v1/forecasts', {
       method: 'POST',
       body: JSON.stringify({
-        subject: subject.trim() || `Will ${assetId.toUpperCase()} trade above $${targetPrice} within ${horizonDays} days?`,
-        referenceAsset: { coingeckoId: assetId, symbol: assetId.toUpperCase(), network: 'solana' },
-        forecastType: 'directional_price',
-        horizonDays: Number(horizonDays) || 7,
+        subject: subject.trim() || `Will ${meta.symbol} trade above $${targetNum} within ${days} days?`,
+        asset: { coingeckoId: assetId, symbol: meta.symbol, name: meta.name, network: meta.network },
+        forecastType: 'absolute_price',
+        decisionType: 'directional_price',
+        targetValue: targetNum,
+        direction: 'above',
+        horizonSeconds,
         resolutionAt,
-        targetCondition: { direction: 'above', thresholdUsd: Number(targetPrice) || 200 },
-        successCriteria: `CoinGecko USD price at resolution >= $${targetPrice}`,
-        failureCriteria: `CoinGecko USD price at resolution < $${targetPrice}`,
-        confidence: Math.min(0.99, Math.max(0.01, Number(confidence) || 0.65)),
-        evaluationMethodology: 'coingecko_historical_price_v1',
+        probability: prob,
+        confidence: prob,
+        successCriteria: { operator: 'gte', thresholdUsd: targetNum, source: 'coingecko' },
+        failureCriteria: { operator: 'lt', thresholdUsd: targetNum, source: 'coingecko' },
+        evaluationMethodology: `Resolve against CoinGecko USD spot price for ${meta.name} (${assetId}) at resolution timestamp.`,
       }),
     });
 

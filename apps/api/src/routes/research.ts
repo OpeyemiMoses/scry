@@ -23,6 +23,7 @@ import {
   judgeVerdicts,
   analysts,
   evidenceRecords,
+  dossiers,
 } from '@scry/database';
 import { ResearchOrchestrator } from '@scry/research';
 import { auditAnalystClaims } from '@scry/analysts';
@@ -136,6 +137,7 @@ export async function registerResearchRoutes(
     return reply.status(202).send({
       ok: true,
       data: {
+        id: run!.id,
         runId: run!.id,
         executionTraceId: traceId,
         status: 'queued',
@@ -152,7 +154,29 @@ export async function registerResearchRoutes(
     if (inquiry && inquiry.visibility !== 'public' && inquiry.authorUserId !== req.auth?.userId) {
       throw new ForbiddenError('Private research run');
     }
-    return { ok: true, data: run };
+    const [dossier] = await db
+      .select({ id: dossiers.id, publicationState: dossiers.publicationState })
+      .from(dossiers)
+      .where(eq(dossiers.runId, id))
+      .limit(1);
+    return {
+      ok: true,
+      data: {
+        ...run,
+        dossierId: dossier?.id ?? null,
+        dossierPublicationState: dossier?.publicationState ?? null,
+        inquiry: inquiry
+          ? {
+              id: inquiry.id,
+              title: inquiry.title,
+              question: inquiry.question,
+              category: inquiry.category,
+              decisionType: inquiry.decisionType,
+              primaryAsset: inquiry.primaryAsset,
+            }
+          : null,
+      },
+    };
   });
 
   app.get('/api/v1/research/runs/:id/events', { preHandler: optionalAuth }, async (req, reply) => {

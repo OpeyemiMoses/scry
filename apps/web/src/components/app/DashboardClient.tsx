@@ -124,12 +124,12 @@ export function DashboardClient() {
         const [wRes, nRes, rRes] = await Promise.all([
           clientApiFetch<WatchlistItem[]>('/api/v1/watchlists'),
           clientApiFetch<NotificationItem[]>('/api/v1/notifications'),
-          clientApiFetch<ReputationData>(`/api/v1/reputation/${user.id}`),
+          clientApiFetch<{ summary?: ReputationData | null } & ReputationData>(`/api/v1/reputation/${user.id}`),
         ]);
         if (!active) return;
         if (wRes.ok && Array.isArray(wRes.data)) setWatchlists(wRes.data);
         if (nRes.ok && Array.isArray(nRes.data)) setNotifications(nRes.data);
-        if (rRes.ok && rRes.data) setReputation(rRes.data);
+        if (rRes.ok && rRes.data) setReputation(rRes.data.summary ?? rRes.data);
       }
 
       setLoading(false);

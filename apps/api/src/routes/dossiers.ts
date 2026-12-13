@@ -13,6 +13,8 @@ import { createDossierSchema } from '@scry/validation';
 import {
   getDb,
   eq,
+  and,
+  or,
   desc,
   asc,
   dossiers,
@@ -31,6 +33,10 @@ import {
   chainRecords,
   transactionRecords,
   commitmentRecords,
+  userProfiles,
+  bookmarks,
+  reactions,
+  follows,
 } from '@scry/database';
 import { verifySnapshotIntegrity } from '@scry/evidence';
 import {
@@ -108,18 +114,20 @@ export async function registerDossierRoutes(app: FastifyInstance) {
 
   app.get('/api/v1/dossiers', { preHandler: optionalAuth }, async (req) => {
     const q = req.query as { category?: string; state?: string; limit?: string };
-    const rows = await db
+    const visibilityCond = req.auth?.userId
+      ? or(eq(dossiers.visibility, 'public'), eq(dossiers.authorUserId, req.auth.userId))
+      : eq(dossiers.visibility, 'public');
+    const conditions = [visibilityCond];
+    if (q.category) conditions.push(eq(dossiers.category, q.category));
+    if (q.state) conditions.push(eq(dossiers.publicationState, q.state));
+
+    const visible = await db
       .select()
       .from(dossiers)
+      .where(and(...conditions))
       .orderBy(desc(dossiers.createdAt))
       .limit(Math.min(Number(q.limit || 50), 100));
 
-    const visible = rows.filter((d) => {
-      if (d.visibility !== 'public' && d.authorUserId !== req.auth?.userId) return false;
-      if (q.category && d.category !== q.category) return false;
-      if (q.state && d.publicationState !== q.state) return false;
-      return true;
-    });
     return { ok: true, data: visible };
   });
 
@@ -135,37 +143,97 @@ export async function registerDossierRoutes(app: FastifyInstance) {
       if (!orgOk) throw new ForbiddenError('Private dossier cannot be accessed');
     }
 
-    const versions = await db
-      .select()
-      .from(dossierVersions)
-      .where(eq(dossierVersions.dossierId, id))
-      .orderBy(desc(dossierVersions.versionNumber));
-    const commitments = await db.select().from(dossierCommitments).where(eq(dossierCommitments.dossierId, id));
-    const comments = await db
-      .select()
-      .from(dossierComments)
-      .where(eq(dossierComments.dossierId, id))
-      .orderBy(asc(dossierComments.createdAt));
-    const evidence = dossier.evidenceSnapshotId
-      ? await db.select().from(evidenceRecords).where(eq(evidenceRecords.snapshotId, dossier.evidenceSnapshotId))
-      : [];
-    const analystSubs = dossier.runId
-      ? await db.select().from(analystSubmissions).where(eq(analystSubmissions.runId, dossier.runId))
-      : [];
-    const [verdict] = dossier.verdictId
-      ? await db.select().from(judgeVerdicts).where(eq(judgeVerdicts.id, dossier.verdictId))
-      : [];
+    const [
+      versions,
+      commitments,
+      comments,
+      evidence,
+      analystSubs,
+      verdictRows,
+      authorProfileRows,
+      reactionRows,
+      bookmarkRows,
+      followRows,
+    ] = await Promise.all([
+      db.select().from(dossierVersions).where(eq(dossierVersions.dossierId, id)).orderBy(desc(dossierVersions.versionNumber)),
+      db.select().from(dossierCommitments).where(eq(dossierCommitments.dossierId, id)),
+      db.select().from(dossierComments).where(eq(dossierComments.dossierId, id)).orderBy(asc(dossierComments.createdAt)),
+      dossier.evidenceSnapshotId
+        ? db.select().from(evidenceRecords).where(eq(evidenceRecords.snapshotId, dossier.evidenceSnapshotId))
+        : Promise.resolve([]),
+      dossier.runId
+        ? db.select().from(analystSubmissions).where(eq(analystSubmissions.runId, dossier.runId))
+        : Promise.resolve([]),
+      dossier.verdictId
+        ? db.select().from(judgeVerdicts).where(eq(judgeVerdicts.id, dossier.verdictId))
+        : Promise.resolve([]),
+      db
+        .select({
+          userId: userProfiles.userId,
+          displayName: userProfiles.displayName,
+          handle: userProfiles.handle,
+        })
+        .from(userProfiles)
+        .where(eq(userProfiles.userId, dossier.authorUserId)),
+      db.select().from(reactions).where(and(eq(reactions.targetType, 'dossier'), eq(reactions.targetId, id))),
+      db.select().from(bookmarks).where(and(eq(bookmarks.targetType, 'dossier'), eq(bookmarks.targetId, id))),
+      req.auth?.userId
+        ? db
+            .select()
+            .from(follows)
+            .where(
+              and(
+                eq(follows.followerUserId, req.auth.userId),
+                eq(follows.targetType, 'researcher'),
+                eq(follows.targetId, dossier.authorUserId)
+              )
+            )
+        : Promise.resolve([]),
+    ]);
+
+    const verdict = verdictRows[0];
+    const authorProfile = authorProfileRows[0];
+
+    const enrichedComments = await Promise.all(
+      comments.map(async (c) => {
+        const [cp] = await db
+          .select({ displayName: userProfiles.displayName, handle: userProfiles.handle })
+          .from(userProfiles)
+          .where(eq(userProfiles.userId, c.authorUserId));
+        return {
+          ...c,
+          authorName: cp?.displayName ?? 'Researcher',
+          authorHandle: cp?.handle ?? null,
+        };
+      })
+    );
+
+    const viewerState = req.auth?.userId
+      ? {
+          bookmarked: bookmarkRows.some((b) => b.userId === req.auth!.userId),
+          endorsed: reactionRows.some((r) => r.userId === req.auth!.userId),
+          followingAuthor: followRows.length > 0,
+        }
+      : {
+          bookmarked: false,
+          endorsed: false,
+          followingAuthor: false,
+        };
 
     return {
       ok: true,
       data: {
         ...dossier,
+        authorProfile: authorProfile ?? null,
         versions,
         commitments,
-        comments,
+        comments: enrichedComments,
         evidence,
         analystSubmissions: analystSubs,
         judgeVerdict: verdict ?? null,
+        reactionCount: reactionRows.length,
+        bookmarkCount: bookmarkRows.length,
+        viewerState,
       },
     };
   });

@@ -91,12 +91,34 @@ function NewResearchInner() {
       const finalTitle =
         title.trim() || `${assetObj.name} (${assetObj.symbol}) ${category.replace(/_/g, ' ')}`;
 
+      const decisionTypeMap: Record<string, string> = {
+        directional_price: 'directional_price',
+        relative_performance: 'relative_performance',
+        liquidity: 'liquidity',
+        volatility: 'volatility',
+        risk_assessment: 'risk_assessment',
+        fundamental_thesis: 'fundamental_thesis',
+        market_event: 'market_event',
+        research_only: 'research_only',
+      };
+      const categoryMap: Record<string, string> = {
+        directional_price: 'directional_price',
+        relative_performance: 'relative_performance',
+        liquidity: 'liquidity',
+        volatility: 'volatility',
+        risk_assessment: 'risk_assessment',
+        fundamental_thesis: 'long_term_thesis',
+        market_event: 'market_event',
+        research_only: 'general_research',
+      };
+
       const inqRes = await clientApiFetch<{ id: string }>('/api/v1/research/inquiries', {
         method: 'POST',
         body: JSON.stringify({
           title: finalTitle,
           question: finalQuestion,
-          category,
+          category: categoryMap[category] || 'general_research',
+          decisionType: decisionTypeMap[category] || 'research_only',
           primaryAsset: {
             coingeckoId: assetObj.id,
             symbol: assetObj.symbol,
@@ -104,11 +126,12 @@ function NewResearchInner() {
             network: assetObj.network,
           },
           network: assetObj.network,
-          timeHorizonDays: horizonDays,
+          horizonHours: Math.max(1, Number(horizonDays) || 7) * 24,
+          horizonLabel: `${Math.max(1, Number(horizonDays) || 7)}d`,
           depth,
           visibility,
           evaluationMethod: category,
-          selectedAnalystIds,
+          analystIds: selectedAnalystIds.length > 0 ? selectedAnalystIds : undefined,
           invalidationConditions: invalidation.trim() ? [invalidation.trim()] : [],
           userContext: userContext.trim() || undefined,
         }),
@@ -119,7 +142,7 @@ function NewResearchInner() {
         return;
       }
 
-      const runRes = await clientApiFetch<{ id: string }>(
+      const runRes = await clientApiFetch<{ id?: string; runId?: string }>(
         `/api/v1/research/inquiries/${inqRes.data.id}/run`,
         {
           method: 'POST',
@@ -129,12 +152,13 @@ function NewResearchInner() {
         }
       );
 
-      if (!runRes.ok || !runRes.data?.id) {
+      const resolvedRunId = runRes.data?.runId || runRes.data?.id;
+      if (!runRes.ok || !resolvedRunId) {
         setError(runRes.error?.message || 'Failed to start Analyst Council execution.');
         return;
       }
 
-      router.push(`/app/research/${runRes.data.id}?inquiry=${inqRes.data.id}`);
+      router.push(`/app/research/${resolvedRunId}?inquiry=${inqRes.data.id}`);
     } finally {
       setSubmitting(false);
     }

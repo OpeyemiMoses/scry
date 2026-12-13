@@ -5,10 +5,16 @@ import Link from 'next/link';
 import {
   AlertTriangle,
   ArrowRight,
+  Bookmark,
+  Check,
   CheckCircle2,
   ExternalLink,
   MessageSquare,
+  Share2,
   ShieldCheck,
+  ThumbsUp,
+  UserCheck,
+  UserPlus,
 } from 'lucide-react';
 import { SiteNav } from '@/components/SiteNav';
 import { SiteFooter } from '@/components/SiteFooter';
@@ -23,6 +29,19 @@ import { clientApiFetch } from '@/lib/client-api';
 import { SOLANA_NETWORK, type LiveDossierDetail } from '@/lib/api';
 
 interface ExtendedDossier extends LiveDossierDetail {
+  authorUserId?: string;
+  authorProfile?: {
+    userId: string;
+    displayName: string;
+    handle: string;
+  } | null;
+  reactionCount?: number;
+  bookmarkCount?: number;
+  viewerState?: {
+    bookmarked: boolean;
+    endorsed: boolean;
+    followingAuthor: boolean;
+  };
   risks?: string[];
   invalidationConditions?: string[];
   evidence?: Array<{
@@ -33,6 +52,8 @@ interface ExtendedDossier extends LiveDossierDetail {
   comments?: Array<{
     id: string;
     body: string;
+    authorName?: string;
+    authorHandle?: string | null;
     createdAt: string;
   }>;
 }
@@ -49,11 +70,20 @@ export default function PublicDossierPage({
   const [error, setError] = useState<string | null>(null);
   const [commentBody, setCommentBody] = useState('');
   const [posting, setPosting] = useState(false);
+  const [bookmarked, setBookmarked] = useState(false);
+  const [endorsed, setEndorsed] = useState(false);
+  const [endorseCount, setEndorseCount] = useState(0);
+  const [followingAuthor, setFollowingAuthor] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   const loadDossier = async () => {
     const res = await clientApiFetch<ExtendedDossier>(`/api/v1/dossiers/${id}`);
     if (res.ok && res.data) {
       setDossier(res.data);
+      setBookmarked(Boolean(res.data.viewerState?.bookmarked));
+      setEndorsed(Boolean(res.data.viewerState?.endorsed));
+      setEndorseCount(res.data.reactionCount ?? 0);
+      setFollowingAuthor(Boolean(res.data.viewerState?.followingAuthor));
     } else {
       setError(res.error?.message || 'Dossier not found or private.');
     }
@@ -62,7 +92,64 @@ export default function PublicDossierPage({
 
   useEffect(() => {
     void loadDossier();
-  }, [id]);
+  }, [id, user?.id]);
+
+  const handleToggleBookmark = async () => {
+    if (!user) {
+      openAuthModal('wallet');
+      return;
+    }
+    if (bookmarked) {
+      const res = await clientApiFetch(`/api/v1/bookmarks/${id}`, { method: 'DELETE' });
+      if (res.ok) setBookmarked(false);
+    } else {
+      const res = await clientApiFetch('/api/v1/bookmarks', {
+        method: 'POST',
+        body: JSON.stringify({ targetType: 'dossier', targetId: id }),
+      });
+      if (res.ok) setBookmarked(true);
+    }
+  };
+
+  const handleToggleEndorse = async () => {
+    if (!user) {
+      openAuthModal('wallet');
+      return;
+    }
+    const res = await clientApiFetch<{ reacted: boolean }>('/api/v1/reactions', {
+      method: 'POST',
+      body: JSON.stringify({ targetType: 'dossier', targetId: id, reactionType: 'endorse' }),
+    });
+    if (res.ok && res.data) {
+      setEndorsed(res.data.reacted);
+      setEndorseCount((c) => Math.max(0, c + (res.data!.reacted ? 1 : -1)));
+    }
+  };
+
+  const handleToggleFollowAuthor = async () => {
+    if (!dossier?.authorProfile?.userId) return;
+    if (!user) {
+      openAuthModal('wallet');
+      return;
+    }
+    const res = await clientApiFetch<{ following: boolean }>('/api/v1/follows', {
+      method: 'POST',
+      body: JSON.stringify({ targetType: 'researcher', targetId: dossier.authorProfile.userId }),
+    });
+    if (res.ok && res.data) {
+      setFollowingAuthor(res.data.following);
+    }
+  };
+
+  const handleCopyShare = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 1800);
+    } catch {
+      // Ignore clipboard failure
+    }
+  };
 
   const handleComment = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -126,11 +213,77 @@ export default function PublicDossierPage({
                   </span>
                 </div>
 
-                <ScryButton href={`/verify/${dossier.id}`} variant="primary" size="sm" className="rounded-[13px]">
-                  <ShieldCheck className="h-4 w-4" />
-                  <span>Verify &amp; Inspect</span>
-                </ScryButton>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => void handleToggleEndorse()}
+                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[12px] border px-3 py-2 text-[12.5px] font-semibold transition-colors ${
+                      endorsed
+                        ? 'border-[#16A34A] bg-[#EAF8EE] text-[#15803D]'
+                        : 'border-[#E6EAE7] bg-white text-[#4A6355] hover:border-[#16A34A]'
+                    }`}
+                  >
+                    <ThumbsUp className="h-3.5 w-3.5" />
+                    <span>{endorsed ? 'Endorsed' : 'Endorse'}</span>
+                    <span className="font-mono text-[11px]">{endorseCount}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleToggleBookmark()}
+                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[12px] border px-3 py-2 text-[12.5px] font-semibold transition-colors ${
+                      bookmarked
+                        ? 'border-[#16A34A] bg-[#EAF8EE] text-[#15803D]'
+                        : 'border-[#E6EAE7] bg-white text-[#4A6355] hover:border-[#16A34A]'
+                    }`}
+                  >
+                    <Bookmark className="h-3.5 w-3.5" />
+                    <span>{bookmarked ? 'Saved' : 'Bookmark'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyShare()}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-[12px] border border-[#E6EAE7] bg-white px-3 py-2 text-[12.5px] font-semibold text-[#4A6355] transition-colors hover:border-[#16A34A]"
+                  >
+                    {copiedLink ? <Check className="h-3.5 w-3.5 text-[#16A34A]" /> : <Share2 className="h-3.5 w-3.5" />}
+                    <span>{copiedLink ? 'Copied' : 'Share'}</span>
+                  </button>
+                  <ScryButton href={`/verify/${dossier.id}`} variant="primary" size="sm" className="rounded-[13px]">
+                    <ShieldCheck className="h-4 w-4" />
+                    <span>Verify &amp; Inspect</span>
+                  </ScryButton>
+                </div>
               </div>
+
+              {dossier.authorProfile && (
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-[#F8F9F8] px-4 py-2.5 text-[13px]">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[#64786C]">Published by</span>
+                    <Link
+                      href={`/researchers/${dossier.authorProfile.userId}`}
+                      className="font-semibold text-[#0D3B22] hover:text-[#16A34A]"
+                    >
+                      {dossier.authorProfile.displayName}
+                    </Link>
+                    <span className="font-mono text-[11.5px] text-[#64786C]">
+                      @{dossier.authorProfile.handle}
+                    </span>
+                  </div>
+                  {user?.id !== dossier.authorProfile.userId && (
+                    <button
+                      type="button"
+                      onClick={() => void handleToggleFollowAuthor()}
+                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] px-3 py-1 text-[12px] font-semibold transition-colors ${
+                        followingAuthor
+                          ? 'bg-[#EAF8EE] text-[#15803D]'
+                          : 'bg-[#0D3B22] text-white hover:bg-[#16A34A]'
+                      }`}
+                    >
+                      {followingAuthor ? <UserCheck className="h-3.5 w-3.5" /> : <UserPlus className="h-3.5 w-3.5" />}
+                      <span>{followingAuthor ? 'Following' : 'Follow Researcher'}</span>
+                    </button>
+                  )}
+                </div>
+              )}
 
               <h1 className="mt-6 font-serif text-[clamp(30px,4vw,46px)] leading-[1.12] text-[#0D3B22]">
                 {dossier.title}
@@ -300,6 +453,12 @@ export default function PublicDossierPage({
                 <div className="mt-5 space-y-3">
                   {dossier.comments.map((c) => (
                     <div key={c.id} className="rounded-[14px] border border-[#ECEFEF] p-3.5 text-[13.5px]">
+                      <div className="mb-1 flex items-center gap-2 text-[12px]">
+                        <span className="font-semibold text-[#0D3B22]">{c.authorName || 'Researcher'}</span>
+                        {c.authorHandle && (
+                          <span className="font-mono text-[11px] text-[#7B8F83]">@{c.authorHandle}</span>
+                        )}
+                      </div>
                       <div className="text-[#122119]">{c.body}</div>
                       <div className="mt-1.5 text-[11px] text-[#7B8F83]">
                         {new Date(c.createdAt).toLocaleString()}

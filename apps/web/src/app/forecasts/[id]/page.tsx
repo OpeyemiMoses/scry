@@ -1,7 +1,7 @@
 'use client';
 
 import { use, useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Clock, Target } from 'lucide-react';
+import { AlertTriangle, Bookmark, CheckCircle2, Clock, Target } from 'lucide-react';
 import { SiteNav } from '@/components/SiteNav';
 import { SiteFooter } from '@/components/SiteFooter';
 import { StatePanel } from '@/components/app/StatePanel';
@@ -37,8 +37,10 @@ export default function ForecastDetailPage({
   const { user, openAuthModal } = useScryAuth();
   const [forecast, setForecast] = useState<ForecastDetail | null>(null);
   const [loading, setLoading] = useState(true);
+  const [disputeCategory, setDisputeCategory] = useState('evaluation_methodology');
   const [disputeReason, setDisputeReason] = useState('');
   const [disputeNotice, setDisputeNotice] = useState<string | null>(null);
+  const [bookmarked, setBookmarked] = useState(false);
 
   useEffect(() => {
     Promise.all([
@@ -55,16 +57,39 @@ export default function ForecastDetailPage({
     });
   }, [id]);
 
+  const handleToggleBookmark = async () => {
+    if (!user) {
+      openAuthModal('wallet');
+      return;
+    }
+    if (bookmarked) {
+      const res = await clientApiFetch(`/api/v1/bookmarks/${id}`, { method: 'DELETE' });
+      if (res.ok) setBookmarked(false);
+    } else {
+      const res = await clientApiFetch('/api/v1/bookmarks', {
+        method: 'POST',
+        body: JSON.stringify({ targetType: 'forecast', targetId: id }),
+      });
+      if (res.ok) setBookmarked(true);
+    }
+  };
+
   const handleDispute = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) {
       openAuthModal('wallet');
       return;
     }
-    if (!disputeReason.trim()) return;
+    if (disputeReason.trim().length < 15) {
+      setDisputeNotice('Please provide at least 15 characters describing the dispute reason.');
+      return;
+    }
     const res = await clientApiFetch(`/api/v1/forecasts/${id}/disputes`, {
       method: 'POST',
-      body: JSON.stringify({ reason: disputeReason.trim() }),
+      body: JSON.stringify({
+        reasonCategory: disputeCategory,
+        reason: disputeReason.trim(),
+      }),
     });
     if (res.ok) {
       setDisputeReason('');
@@ -95,9 +120,23 @@ export default function ForecastDetailPage({
                   <Target className="h-4 w-4" />
                   {forecast.forecastType.replace(/_/g, ' ')}
                 </span>
-                <span className="rounded-lg bg-[#EAF8EE] px-3 py-1 font-mono text-[11px] font-semibold uppercase text-[#15803D]">
-                  {forecast.status}
-                </span>
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => void handleToggleBookmark()}
+                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12px] font-semibold transition-colors ${
+                      bookmarked
+                        ? 'border-[#16A34A] bg-[#EAF8EE] text-[#15803D]'
+                        : 'border-[#E6EAE7] bg-white text-[#4A6355] hover:border-[#16A34A]'
+                    }`}
+                  >
+                    <Bookmark className="h-3.5 w-3.5" />
+                    <span>{bookmarked ? 'Saved' : 'Bookmark'}</span>
+                  </button>
+                  <span className="rounded-lg bg-[#EAF8EE] px-3 py-1 font-mono text-[11px] font-semibold uppercase text-[#15803D]">
+                    {forecast.status}
+                  </span>
+                </div>
               </div>
               <h1 className="mt-3 text-[26px] font-semibold tracking-[-0.025em] text-[#0D3B22]">
                 {forecast.subject}
@@ -140,11 +179,22 @@ export default function ForecastDetailPage({
                 <span>Challenge Evidence or Outcome Calculation</span>
               </div>
               <form onSubmit={handleDispute} className="mt-4 flex flex-col gap-3 sm:flex-row">
+                <select
+                  value={disputeCategory}
+                  onChange={(e) => setDisputeCategory(e.target.value)}
+                  className="rounded-[14px] border border-[#D6E4DA] bg-white px-3 py-2.5 text-[13px]"
+                >
+                  <option value="evaluation_methodology">Evaluation Methodology</option>
+                  <option value="outcome_calculation">Outcome Calculation</option>
+                  <option value="evidence_validity">Evidence Validity</option>
+                  <option value="source_timestamp">Source Timestamp</option>
+                  <option value="data_availability">Data Availability</option>
+                </select>
                 <input
                   type="text"
                   value={disputeReason}
                   onChange={(e) => setDisputeReason(e.target.value)}
-                  placeholder="Describe the data anomaly, timestamp issue, or evaluator dispute..."
+                  placeholder="Describe the data anomaly, timestamp issue, or evaluator dispute (min 15 chars)..."
                   className="flex-1 rounded-[14px] border border-[#D6E4DA] bg-[#F5F9F5] px-4 py-2.5 text-[13.5px]"
                 />
                 <ScryButton type="submit" variant="primary" size="sm" className="rounded-[14px]">

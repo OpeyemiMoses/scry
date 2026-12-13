@@ -29,6 +29,7 @@ import {
   dossiers,
   forecasts,
   analysts,
+  analystFollowers,
   follows,
   bookmarks,
   reactions,
@@ -87,7 +88,7 @@ export async function registerPlatformRoutes(app: FastifyInstance) {
     return { ok: true, data: enriched };
   });
 
-  app.get('/api/v1/researchers/:id', async (req) => {
+  app.get('/api/v1/researchers/:id', { preHandler: optionalAuth }, async (req) => {
     const { id } = req.params as { id: string };
     const [profile] = await db.select().from(userProfiles).where(eq(userProfiles.userId, id));
     if (!profile) throw new NotFoundError('Researcher', id);
@@ -102,7 +103,24 @@ export async function registerPlatformRoutes(app: FastifyInstance) {
       .from(forecasts)
       .where(and(eq(forecasts.authorUserId, id), eq(forecasts.visibility, 'public')))
       .orderBy(desc(forecasts.createdAt));
-    return { ok: true, data: { profile, reputation: rep ?? null, dossiers: pubDossiers, forecasts: pubForecasts } };
+    const followerRows = await db
+      .select()
+      .from(follows)
+      .where(and(eq(follows.targetType, 'researcher'), eq(follows.targetId, id)));
+    const isFollowing = req.auth?.userId
+      ? followerRows.some((f) => f.followerUserId === req.auth!.userId)
+      : false;
+    return {
+      ok: true,
+      data: {
+        profile,
+        reputation: rep ?? null,
+        dossiers: pubDossiers,
+        forecasts: pubForecasts,
+        followerCount: followerRows.length,
+        isFollowing,
+      },
+    };
   });
 
   // ==================== REPUTATION & RANKINGS ====================
@@ -137,7 +155,11 @@ export async function registerPlatformRoutes(app: FastifyInstance) {
 
   // ==================== SOCIAL, WATCHLISTS & BOOKMARKS ====================
   app.get('/api/v1/watchlists', { preHandler: requireAuth }, async (req) => {
-    const rows = await db.select().from(watchlists).where(eq(watchlists.userId, req.auth!.userId));
+    const rows = await db
+      .select()
+      .from(watchlists)
+      .where(eq(watchlists.userId, req.auth!.userId))
+      .orderBy(desc(watchlists.createdAt));
     return { ok: true, data: rows };
   });
 
@@ -151,20 +173,204 @@ export async function registerPlatformRoutes(app: FastifyInstance) {
     return reply.status(201).send({ ok: true, data: created });
   });
 
+  app.patch('/api/v1/watchlists/:id', { preHandler: requireAuth }, async (req) => {
+    const { id } = req.params as { id: string };
+    const body = (req.body || {}) as { name?: string; items?: Array<Record<string, unknown>> };
+    const [existing] = await db
+      .select()
+      .from(watchlists)
+      .where(and(eq(watchlists.id, id), eq(watchlists.userId, req.auth!.userId)));
+    if (!existing) throw new NotFoundError('Watchlist', id);
+    const [updated] = await db
+      .update(watchlists)
+      .set({
+        name: body.name ? body.name.trim() : existing.name,
+        items: body.items ?? existing.items,
+        updatedAt: new Date(),
+      })
+      .where(eq(watchlists.id, id))
+      .returning();
+    return { ok: true, data: updated };
+  });
+
+  app.delete('/api/v1/watchlists/:id', { preHandler: requireAuth }, async (req) => {
+    const { id } = req.params as { id: string };
+    const [existing] = await db
+      .select()
+      .from(watchlists)
+      .where(and(eq(watchlists.id, id), eq(watchlists.userId, req.auth!.userId)));
+    if (!existing) throw new NotFoundError('Watchlist', id);
+    await db.delete(watchlists).where(eq(watchlists.id, id));
+    return { ok: true, data: { deleted: true, id } };
+  });
+
   app.get('/api/v1/bookmarks', { preHandler: requireAuth }, async (req) => {
-    const rows = await db.select().from(bookmarks).where(eq(bookmarks.userId, req.auth!.userId));
-    return { ok: true, data: rows };
+    const rows = await db
+      .select()
+      .from(bookmarks)
+      .where(eq(bookmarks.userId, req.auth!.userId))
+      .orderBy(desc(bookmarks.createdAt));
+
+    const enriched = await Promise.all(
+      rows.map(async (b) => {
+        if (b.targetType === 'dossier') {
+          const [d] = await db.select().from(dossiers).where(eq(dossiers.id, b.targetId));
+          return {
+            ...b,
+            title: d?.title ?? 'Saved Dossier',
+            summary: d?.executiveSummary ?? null,
+            verdict: d?.verdict ?? null,
+            confidence: d?.confidence ?? null,
+            category: d?.category ?? null,
+            assets: d?.assets ?? [],
+            href: `/dossiers/${b.targetId}`,
+          };
+        }
+        if (b.targetType === 'forecast') {
+          const [f] = await db.select().from(forecasts).where(eq(forecasts.id, b.targetId));
+          return {
+            ...b,
+            title: f?.subject ?? 'Saved Forecast',
+            summary: f?.evaluationMethodology ?? null,
+            verdict: f?.status ?? null,
+            confidence: f?.confidence ?? null,
+            category: f?.forecastType ?? null,
+            assets: [],
+            href: `/forecasts/${b.targetId}`,
+          };
+        }
+        return {
+          ...b,
+          title: `${b.targetType}: ${b.targetId}`,
+          summary: b.note ?? null,
+          verdict: null,
+          confidence: null,
+          category: b.targetType,
+          assets: [],
+          href: b.targetType === 'asset' ? `/markets/${b.targetId}` : '/discover',
+        };
+      })
+    );
+    return { ok: true, data: enriched };
   });
 
   app.post('/api/v1/bookmarks', { preHandler: requireAuth }, async (req, reply) => {
     const body = (req.body || {}) as { targetType?: string; targetId?: string; note?: string };
     if (!body.targetType || !body.targetId) throw new ValidationError('targetType and targetId are required');
+    const existing = await db
+      .select()
+      .from(bookmarks)
+      .where(
+        and(
+          eq(bookmarks.userId, req.auth!.userId),
+          eq(bookmarks.targetType, body.targetType),
+          eq(bookmarks.targetId, body.targetId)
+        )
+      );
+    if (existing.length > 0) {
+      return reply.status(200).send({ ok: true, data: { ...existing[0], bookmarked: true } });
+    }
     const [created] = await db
       .insert(bookmarks)
       .values({ userId: req.auth!.userId, targetType: body.targetType, targetId: body.targetId, note: body.note ?? null })
-      .onConflictDoNothing()
       .returning();
-    return reply.status(201).send({ ok: true, data: created ?? { bookmarked: true } });
+    return reply.status(201).send({ ok: true, data: { ...created, bookmarked: true } });
+  });
+
+  app.delete('/api/v1/bookmarks/:id', { preHandler: requireAuth }, async (req) => {
+    const { id } = req.params as { id: string };
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+    if (isUuid) {
+      const byId = await db
+        .select()
+        .from(bookmarks)
+        .where(and(eq(bookmarks.id, id), eq(bookmarks.userId, req.auth!.userId)));
+      if (byId.length > 0) {
+        await db.delete(bookmarks).where(eq(bookmarks.id, byId[0]!.id));
+        return { ok: true, data: { bookmarked: false, deleted: true } };
+      }
+    }
+    const byTarget = await db
+      .select()
+      .from(bookmarks)
+      .where(and(eq(bookmarks.targetId, id), eq(bookmarks.userId, req.auth!.userId)));
+    if (byTarget.length > 0) {
+      await db.delete(bookmarks).where(eq(bookmarks.id, byTarget[0]!.id));
+      return { ok: true, data: { bookmarked: false, deleted: true } };
+    }
+    return { ok: true, data: { bookmarked: false, deleted: false } };
+  });
+
+  app.get('/api/v1/follows', { preHandler: requireAuth }, async (req) => {
+    const userFollows = await db
+      .select()
+      .from(follows)
+      .where(eq(follows.followerUserId, req.auth!.userId))
+      .orderBy(desc(follows.createdAt));
+    const directAnalystFollows = await db
+      .select()
+      .from(analystFollowers)
+      .where(eq(analystFollowers.userId, req.auth!.userId));
+
+    const researcherIds = userFollows
+      .filter((f) => f.targetType === 'researcher')
+      .map((f) => f.targetId);
+
+    const analystIdSet = new Set<string>([
+      ...userFollows.filter((f) => f.targetType === 'analyst').map((f) => f.targetId),
+      ...directAnalystFollows.map((f) => f.analystId),
+    ]);
+
+    const followedResearchers = (
+      await Promise.all(
+        researcherIds.map(async (uid) => {
+          const [profile] = await db.select().from(userProfiles).where(eq(userProfiles.userId, uid));
+          if (!profile) return null;
+          const [rep] = await db.select().from(reputationScores).where(eq(reputationScores.userId, uid));
+          return { ...profile, reputation: rep ?? null };
+        })
+      )
+    ).filter(Boolean);
+
+    const followedAnalysts = (
+      await Promise.all(
+        Array.from(analystIdSet).map(async (aid) => {
+          const [a] = await db.select().from(analysts).where(eq(analysts.id, aid));
+          if (!a) return null;
+          return { ...a, displayName: a.name };
+        })
+      )
+    ).filter(Boolean);
+
+    const followedAssets = userFollows
+      .filter((f) => f.targetType === 'asset')
+      .map((f) => ({ id: f.targetId, followedAt: f.createdAt }));
+
+    const feedDossiers = (
+      await Promise.all(
+        researcherIds.map((uid) =>
+          db
+            .select()
+            .from(dossiers)
+            .where(and(eq(dossiers.authorUserId, uid), eq(dossiers.visibility, 'public')))
+            .orderBy(desc(dossiers.createdAt))
+            .limit(6)
+        )
+      )
+    )
+      .flat()
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .slice(0, 20);
+
+    return {
+      ok: true,
+      data: {
+        researchers: followedResearchers,
+        analysts: followedAnalysts,
+        assets: followedAssets,
+        feed: feedDossiers,
+      },
+    };
   });
 
   app.post('/api/v1/follows', { preHandler: requireAuth }, async (req) => {
@@ -187,10 +393,24 @@ export async function registerPlatformRoutes(app: FastifyInstance) {
     if (!body.targetType || !body.targetId || !body.reactionType) {
       throw new ValidationError('targetType, targetId, and reactionType are required');
     }
+    const existing = await db
+      .select()
+      .from(reactions)
+      .where(
+        and(
+          eq(reactions.userId, req.auth!.userId),
+          eq(reactions.targetType, body.targetType),
+          eq(reactions.targetId, body.targetId),
+          eq(reactions.reactionType, body.reactionType)
+        )
+      );
+    if (existing.length > 0) {
+      await db.delete(reactions).where(eq(reactions.id, existing[0]!.id));
+      return { ok: true, data: { reacted: false } };
+    }
     await db
       .insert(reactions)
-      .values({ userId: req.auth!.userId, targetType: body.targetType, targetId: body.targetId, reactionType: body.reactionType })
-      .onConflictDoNothing();
+      .values({ userId: req.auth!.userId, targetType: body.targetType, targetId: body.targetId, reactionType: body.reactionType });
     return { ok: true, data: { reacted: true } };
   });
 
@@ -203,6 +423,41 @@ export async function registerPlatformRoutes(app: FastifyInstance) {
       .orderBy(desc(notifications.createdAt))
       .limit(50);
     return { ok: true, data: rows };
+  });
+
+  app.patch('/api/v1/notifications/:id/read', { preHandler: requireAuth }, async (req) => {
+    const { id } = req.params as { id: string };
+    const readAt = new Date();
+    await db
+      .update(notifications)
+      .set({ readAt })
+      .where(and(eq(notifications.id, id), eq(notifications.userId, req.auth!.userId)));
+    return { ok: true, data: { id, readAt } };
+  });
+
+  app.post('/api/v1/notifications/read-all', { preHandler: requireAuth }, async (req) => {
+    const readAt = new Date();
+    await db
+      .update(notifications)
+      .set({ readAt })
+      .where(eq(notifications.userId, req.auth!.userId));
+    return { ok: true, data: { markedAllRead: true, readAt } };
+  });
+
+  app.get('/api/v1/notifications/preferences', { preHandler: requireAuth }, async (req) => {
+    const [pref] = await db
+      .select()
+      .from(notificationPreferences)
+      .where(eq(notificationPreferences.userId, req.auth!.userId));
+    return {
+      ok: true,
+      data: pref ?? {
+        inAppEnabled: true,
+        emailEnabled: false,
+        pushEnabled: false,
+        categories: {},
+      },
+    };
   });
 
   app.patch('/api/v1/notifications/preferences', { preHandler: requireAuth }, async (req) => {
@@ -249,8 +504,30 @@ export async function registerPlatformRoutes(app: FastifyInstance) {
   });
 
   app.get('/api/v1/alerts', { preHandler: requireAuth }, async (req) => {
-    const rows = await db.select().from(alerts).where(eq(alerts.userId, req.auth!.userId));
-    return { ok: true, data: rows };
+    const rows = await db
+      .select()
+      .from(alerts)
+      .where(eq(alerts.userId, req.auth!.userId))
+      .orderBy(desc(alerts.createdAt));
+    const enriched = await Promise.all(
+      rows.map(async (a) => {
+        const [cond] = await db.select().from(alertConditions).where(eq(alertConditions.alertId, a.id));
+        return { ...a, condition: cond?.condition ?? {} };
+      })
+    );
+    return { ok: true, data: enriched };
+  });
+
+  app.delete('/api/v1/alerts/:id', { preHandler: requireAuth }, async (req) => {
+    const { id } = req.params as { id: string };
+    const [existing] = await db
+      .select()
+      .from(alerts)
+      .where(and(eq(alerts.id, id), eq(alerts.userId, req.auth!.userId)));
+    if (!existing) throw new NotFoundError('Alert', id);
+    await db.delete(alertConditions).where(eq(alertConditions.alertId, id));
+    await db.delete(alerts).where(eq(alerts.id, id));
+    return { ok: true, data: { deleted: true, id } };
   });
 
   // ==================== ECONOMY (BOUNTIES & SUBSCRIPTIONS) ====================
@@ -417,6 +694,29 @@ export async function registerPlatformRoutes(app: FastifyInstance) {
       })
     );
     return { ok: true, data: usage };
+  });
+
+  app.get('/api/v1/developer/webhooks', { preHandler: requireAuth }, async (req) => {
+    const rows = await db
+      .select({
+        id: webhooks.id,
+        url: webhooks.url,
+        events: webhooks.events,
+        isActive: webhooks.isActive,
+        createdAt: webhooks.createdAt,
+      })
+      .from(webhooks)
+      .where(eq(webhooks.userId, req.auth!.userId))
+      .orderBy(desc(webhooks.createdAt));
+    return { ok: true, data: rows };
+  });
+
+  app.delete('/api/v1/developer/api-keys/:id', { preHandler: requireAuth }, async (req) => {
+    const { id } = req.params as { id: string };
+    await db
+      .delete(apiKeys)
+      .where(and(eq(apiKeys.id, id), eq(apiKeys.userId, req.auth!.userId)));
+    return { ok: true, data: { deleted: true, id } };
   });
 
   app.post('/api/v1/developer/webhooks', { preHandler: requireAuth }, async (req, reply) => {

@@ -11,6 +11,8 @@ import { createForecastSchema, createDisputeSchema } from '@scry/validation';
 import {
   getDb,
   eq,
+  and,
+  or,
   desc,
   forecasts,
   forecastVersions,
@@ -131,18 +133,19 @@ export async function registerForecastRoutes(
 
   app.get('/api/v1/forecasts', { preHandler: optionalAuth }, async (req) => {
     const q = req.query as { status?: string; decisionType?: string; limit?: string };
-    const rows = await db
+    const visibilityCond = req.auth?.userId
+      ? or(eq(forecasts.visibility, 'public'), eq(forecasts.authorUserId, req.auth.userId))
+      : eq(forecasts.visibility, 'public');
+    const conditions = [visibilityCond];
+    if (q.status) conditions.push(eq(forecasts.status, q.status));
+    if (q.decisionType) conditions.push(eq(forecasts.decisionType, q.decisionType));
+
+    const visible = await db
       .select()
       .from(forecasts)
+      .where(and(...conditions))
       .orderBy(desc(forecasts.createdAt))
       .limit(Math.min(Number(q.limit || 50), 100));
-
-    const visible = rows.filter((f) => {
-      if (f.visibility !== 'public' && f.authorUserId !== req.auth?.userId) return false;
-      if (q.status && f.status !== q.status) return false;
-      if (q.decisionType && f.decisionType !== q.decisionType) return false;
-      return true;
-    });
     return { ok: true, data: visible };
   });
 

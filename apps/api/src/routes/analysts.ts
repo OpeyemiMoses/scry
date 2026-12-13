@@ -20,7 +20,7 @@ import {
   analystSubmissions,
   analystFollowers,
 } from '@scry/database';
-import { requireAuth, requireScope } from '../middleware/auth.js';
+import { requireAuth, requireScope, optionalAuth } from '../middleware/auth.js';
 
 export async function registerAnalystRoutes(app: FastifyInstance) {
   const db = getDb();
@@ -46,6 +46,7 @@ export async function registerAnalystRoutes(app: FastifyInstance) {
         const [perf] = await db.select().from(analystPerformance).where(eq(analystPerformance.analystId, a.id)).limit(1);
         return {
           ...a,
+          displayName: a.name,
           specializations: specs.map((s) => s.specialization),
           currentVersion: latestVer
             ? { versionNumber: latestVer.versionNumber, versionTag: latestVer.versionTag, provider: latestVer.provider, modelId: latestVer.modelId }
@@ -104,7 +105,7 @@ export async function registerAnalystRoutes(app: FastifyInstance) {
     return reply.status(201).send({ ok: true, data: { ...created, version } });
   });
 
-  app.get('/api/v1/analysts/:id', async (req) => {
+  app.get('/api/v1/analysts/:id', { preHandler: optionalAuth }, async (req) => {
     const { id } = req.params as { id: string };
     const [analyst] = await db.select().from(analysts).where(eq(analysts.id, id));
     if (!analyst) throw new NotFoundError('Analyst', id);
@@ -116,14 +117,21 @@ export async function registerAnalystRoutes(app: FastifyInstance) {
     const specs = await db.select().from(analystSpecializations).where(eq(analystSpecializations.analystId, id));
     const tools = await db.select().from(analystToolPermissions).where(eq(analystToolPermissions.analystId, id));
     const perf = await db.select().from(analystPerformance).where(eq(analystPerformance.analystId, id));
+    const followersRows = await db.select().from(analystFollowers).where(eq(analystFollowers.analystId, id));
+    const isFollowing = req.auth?.userId
+      ? followersRows.some((f) => f.userId === req.auth!.userId)
+      : false;
     return {
       ok: true,
       data: {
         ...analyst,
+        displayName: analyst.name,
         specializations: specs.map((s) => s.specialization),
         toolPermissions: tools,
         versions,
         performance: perf,
+        followerCount: followersRows.length,
+        isFollowing,
       },
     };
   });
