@@ -104,10 +104,11 @@ Solana serves as Scry's public accountability and economic commitment layer (`pr
 
 - **Network:** Solana Devnet
 - **Program ID:** [`CGjG8LVawxkN6bQpu9e1tMNirdKasqBDcgqQ8W4rzrMF`](https://explorer.solana.com/address/CGjG8LVawxkN6bQpu9e1tMNirdKasqBDcgqQ8W4rzrMF?cluster=devnet)
-- **Instructions:** 14 Anchor instructions covering researcher initialization, evidence root commitment, dossier publication and append-only revisions, forecast and outcome registration, reputation credentials, disputes, native SOL research bounties, and subscriptions
+- **Instructions:** 16 Anchor instructions covering protocol authority configuration, researcher initialization, evidence root commitment, dossier publication and append-only revisions, forecast and time-gated outcome registration, issuer-gated reputation credentials, reviewer-gated disputes, circuit-breaker-guarded native SOL research bounties, and subscriptions
 
 | Account / PDA | Deterministic Seeds | Purpose |
 |---|---|---|
+| `ProtocolConfig` | `["protocol_config"]` | Singleton governance PDA storing admin, evaluator, issuer, and dispute reviewer authorities plus the bounty escrow circuit breaker |
 | `ResearcherAccount` | `["researcher", wallet]` | Links a researcher identity to a Solana wallet |
 | `EvidenceRootAccount` | `["evidence", sha256(snapshot_id)]` | Commits the canonical Merkle root of a frozen CoinGecko evidence snapshot |
 | `DossierCommitment` | `["dossier", sha256(dossier_id)]` | Anchors dossier content hash, evidence root, author, and publication timestamp |
@@ -128,6 +129,7 @@ Solana serves as Scry's public accountability and economic commitment layer (`pr
 | **Claim-to-evidence auditing** | Every analyst submission is checked against frozen evidence IDs; unsupported claims are flagged explicitly before the judge scores the run | `packages/analysts/src/index.ts` |
 | **Explicit uncertainty** | The Decision Engine is explicitly allowed to conclude `Insufficient Evidence` rather than inventing false conviction | `packages/research/src/index.ts` |
 | **No duplicate onchain commitments** | Deterministic PDA derivation rejects duplicate registrations and silent overwrites at the Solana program level | `programs/scry/src/lib.rs` |
+| **Onchain authority, deadline & escrow guards** | `ProtocolConfig` enforces authorized evaluator/issuer/reviewer signers, blocks early `commit_outcome` before `resolution_timestamp`, and gates native SOL escrow with a circuit breaker while keeping post-deadline refunds open | `programs/scry/src/lib.rs` |
 | **Non-custodial wallet control** | Privy embedded wallets and Solana wallets require explicit user approval for every signature; private keys never touch Scry servers | `apps/web/src/components/providers/ScryProviders.tsx` |
 | **Private workspace isolation** | Private inquiries and organization drafts are blocked from public Solana commitments until explicitly published | `apps/api/src/routes/dossiers.ts` |
 | **Statistically fair rankings** | Separate directional, Brier calibration, MAE/MAPE, sample-size, and Wilson confidence interval metrics prevent small-sample gaming | `packages/reputation/src/index.ts` |
@@ -163,7 +165,7 @@ Scry uses a schema-driven evaluation framework (`packages/evaluation/src/index.t
 | **Web Application** | `apps/web` | Next.js 15 frontend, public discovery, research workspace, dossiers, verification, docs/legal hub, and `/api/og` dynamic link previews |
 | **Backend API** | `apps/api` | Fastify versioned REST + SSE server (`/api/v1`) for auth, markets, research, analysts, dossiers, forecasts, reputation, notifications, bounties, and developer APIs |
 | **Background Worker** | `apps/worker` | BullMQ durable job queues for research orchestration, forecast resolution, reputation recalculation, and alerts |
-| **Solana Program** | `programs/scry` | Rust Anchor program with 14 instructions and 10 deterministic PDAs deployed on Solana Devnet |
+| **Solana Program** | `programs/scry` | Rust Anchor program with 16 instructions and 11 deterministic PDAs deployed on Solana Devnet |
 | **Database Layer** | `packages/database` | Drizzle ORM PostgreSQL schema (90 tables across 13 domains), migrations, and built-in council seed |
 | **Market Data** | `packages/market-data` | Typed CoinGecko Analyst & GeckoTerminal service with Redis caching, backoff, and circuit breaker |
 | **Evidence Engine** | `packages/evidence` | Deterministic canonical JSON serialization, SHA-256 hashing, Merkle tree assembly, and S3 snapshot persistence |

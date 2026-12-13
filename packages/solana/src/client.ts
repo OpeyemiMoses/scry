@@ -100,6 +100,10 @@ function i64LE(v: bigint | number): Buffer {
 
 // ============================= PDA DERIVATIONS =============================
 
+export function deriveProtocolConfigPda(programId = getSolanaConfig().programId): [PublicKey, number] {
+  return PublicKey.findProgramAddressSync([Buffer.from('protocol_config')], programId);
+}
+
 export function deriveResearcherPda(wallet: PublicKey, programId = getSolanaConfig().programId): [PublicKey, number] {
   return PublicKey.findProgramAddressSync([Buffer.from('researcher'), wallet.toBuffer()], programId);
 }
@@ -199,6 +203,65 @@ export function verifySolanaWalletSignature(params: {
 }
 
 // ============================= INSTRUCTION BUILDERS =============================
+
+export function buildInitializeProtocolIx(params: {
+  admin: PublicKey;
+  evaluatorAuthority: PublicKey;
+  reviewerAuthority: PublicKey;
+  credentialIssuer: PublicKey;
+  bountyEscrowEnabled: boolean;
+  programId?: PublicKey;
+}): { instruction: TransactionInstruction; pda: PublicKey } {
+  const programId = params.programId ?? getSolanaConfig().programId;
+  const [pda] = deriveProtocolConfigPda(programId);
+  const data = Buffer.concat([
+    anchorInstructionDiscriminator('initialize_protocol'),
+    params.evaluatorAuthority.toBuffer(),
+    params.reviewerAuthority.toBuffer(),
+    params.credentialIssuer.toBuffer(),
+    Buffer.from([params.bountyEscrowEnabled ? 1 : 0]),
+  ]);
+  const instruction = new TransactionInstruction({
+    programId,
+    keys: [
+      { pubkey: pda, isSigner: false, isWritable: true },
+      { pubkey: params.admin, isSigner: true, isWritable: true },
+      { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
+    ],
+    data,
+  });
+  return { instruction, pda };
+}
+
+export function buildUpdateProtocolConfigIx(params: {
+  admin: PublicKey;
+  newAdmin: PublicKey;
+  evaluatorAuthority: PublicKey;
+  reviewerAuthority: PublicKey;
+  credentialIssuer: PublicKey;
+  bountyEscrowEnabled: boolean;
+  programId?: PublicKey;
+}): { instruction: TransactionInstruction; pda: PublicKey } {
+  const programId = params.programId ?? getSolanaConfig().programId;
+  const [pda] = deriveProtocolConfigPda(programId);
+  const data = Buffer.concat([
+    anchorInstructionDiscriminator('update_protocol_config'),
+    params.newAdmin.toBuffer(),
+    params.evaluatorAuthority.toBuffer(),
+    params.reviewerAuthority.toBuffer(),
+    params.credentialIssuer.toBuffer(),
+    Buffer.from([params.bountyEscrowEnabled ? 1 : 0]),
+  ]);
+  const instruction = new TransactionInstruction({
+    programId,
+    keys: [
+      { pubkey: pda, isSigner: false, isWritable: true },
+      { pubkey: params.admin, isSigner: true, isWritable: false },
+    ],
+    data,
+  });
+  return { instruction, pda };
+}
 
 export function buildInitializeResearcherIx(params: {
   authority: PublicKey;
@@ -368,8 +431,9 @@ export function buildCommitOutcomeIx(params: {
   evaluatorVersion?: number;
   resultCategoryCode: number;
   programId?: PublicKey;
-}): { instruction: TransactionInstruction; pda: PublicKey; forecastPda: PublicKey } {
+}): { instruction: TransactionInstruction; pda: PublicKey; forecastPda: PublicKey; protocolConfigPda: PublicKey } {
   const programId = params.programId ?? getSolanaConfig().programId;
+  const [protocolConfigPda] = deriveProtocolConfigPda(programId);
   const [forecastPda] = deriveForecastPda(params.forecastId, programId);
   const [pda] = deriveOutcomePda(params.forecastId, programId);
   const data = Buffer.concat([
@@ -383,6 +447,7 @@ export function buildCommitOutcomeIx(params: {
   const instruction = new TransactionInstruction({
     programId,
     keys: [
+      { pubkey: protocolConfigPda, isSigner: false, isWritable: false },
       { pubkey: forecastPda, isSigner: false, isWritable: true },
       { pubkey: pda, isSigner: false, isWritable: true },
       { pubkey: params.evaluator, isSigner: true, isWritable: true },
@@ -390,7 +455,70 @@ export function buildCommitOutcomeIx(params: {
     ],
     data,
   });
-  return { instruction, pda, forecastPda };
+  return { instruction, pda, forecastPda, protocolConfigPda };
+}
+
+export function buildRegisterCredentialIx(params: {
+  issuer: PublicKey;
+  researcher: PublicKey;
+  credentialId: string;
+  credentialTypeCode: number;
+  metadataHashHex: string;
+  scoreBps: number;
+  sampleSize: number;
+  programId?: PublicKey;
+}): { instruction: TransactionInstruction; pda: PublicKey } {
+  const programId = params.programId ?? getSolanaConfig().programId;
+  const [protocolConfigPda] = deriveProtocolConfigPda(programId);
+  const [pda] = deriveCredentialPda(params.researcher, params.credentialId, programId);
+  const data = Buffer.concat([
+    anchorInstructionDiscriminator('register_credential'),
+    idToHash32(params.credentialId),
+    Buffer.from([params.credentialTypeCode]),
+    hexToBytes32(params.metadataHashHex),
+    u32LE(params.scoreBps),
+    u32LE(params.sampleSize),
+  ]);
+  const instruction = new TransactionInstruction({
+    programId,
+    keys: [
+      { pubkey: protocolConfigPda, isSigner: false, isWritable: false },
+      { pubkey: params.researcher, isSigner: false, isWritable: false },
+      { pubkey: pda, isSigner: false, isWritable: true },
+      { pubkey: params.issuer, isSigner: true, isWritable: true },
+      { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
+    ],
+    data,
+  });
+  return { instruction, pda };
+}
+
+export function buildResolveDisputeIx(params: {
+  reviewer: PublicKey;
+  recordId: string;
+  challenger: PublicKey;
+  statusCode: 1 | 2;
+  resolutionHashHex: string;
+  programId?: PublicKey;
+}): { instruction: TransactionInstruction; pda: PublicKey } {
+  const programId = params.programId ?? getSolanaConfig().programId;
+  const [protocolConfigPda] = deriveProtocolConfigPda(programId);
+  const [pda] = deriveDisputePda(params.recordId, params.challenger, programId);
+  const data = Buffer.concat([
+    anchorInstructionDiscriminator('resolve_dispute'),
+    Buffer.from([params.statusCode]),
+    hexToBytes32(params.resolutionHashHex),
+  ]);
+  const instruction = new TransactionInstruction({
+    programId,
+    keys: [
+      { pubkey: protocolConfigPda, isSigner: false, isWritable: false },
+      { pubkey: pda, isSigner: false, isWritable: true },
+      { pubkey: params.reviewer, isSigner: true, isWritable: false },
+    ],
+    data,
+  });
+  return { instruction, pda };
 }
 
 export function buildOpenDisputeIx(params: {
@@ -438,6 +566,82 @@ export function buildCreateBountyIx(params: {
     u64LE(params.rewardLamports),
     i64LE(params.deadlineTimestamp),
   ]);
+  const instruction = new TransactionInstruction({
+    programId,
+    keys: [
+      { pubkey: pda, isSigner: false, isWritable: true },
+      { pubkey: vaultPda, isSigner: false, isWritable: true },
+      { pubkey: params.creator, isSigner: true, isWritable: true },
+      { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
+    ],
+    data,
+  });
+  return { instruction, pda, vaultPda };
+}
+
+export function buildFundBountyIx(params: {
+  funder: PublicKey;
+  bountyId: string;
+  amountLamports: bigint;
+  programId?: PublicKey;
+}): { instruction: TransactionInstruction; pda: PublicKey; vaultPda: PublicKey } {
+  const programId = params.programId ?? getSolanaConfig().programId;
+  const [protocolConfigPda] = deriveProtocolConfigPda(programId);
+  const [pda] = deriveBountyPda(params.bountyId, programId);
+  const [vaultPda] = deriveBountyVaultPda(params.bountyId, programId);
+  const data = Buffer.concat([
+    anchorInstructionDiscriminator('fund_bounty'),
+    u64LE(params.amountLamports),
+  ]);
+  const instruction = new TransactionInstruction({
+    programId,
+    keys: [
+      { pubkey: protocolConfigPda, isSigner: false, isWritable: false },
+      { pubkey: pda, isSigner: false, isWritable: true },
+      { pubkey: vaultPda, isSigner: false, isWritable: true },
+      { pubkey: params.funder, isSigner: true, isWritable: true },
+      { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
+    ],
+    data,
+  });
+  return { instruction, pda, vaultPda };
+}
+
+export function buildReleaseBountyIx(params: {
+  creator: PublicKey;
+  recipient: PublicKey;
+  bountyId: string;
+  programId?: PublicKey;
+}): { instruction: TransactionInstruction; pda: PublicKey; vaultPda: PublicKey } {
+  const programId = params.programId ?? getSolanaConfig().programId;
+  const [protocolConfigPda] = deriveProtocolConfigPda(programId);
+  const [pda] = deriveBountyPda(params.bountyId, programId);
+  const [vaultPda] = deriveBountyVaultPda(params.bountyId, programId);
+  const data = anchorInstructionDiscriminator('release_bounty');
+  const instruction = new TransactionInstruction({
+    programId,
+    keys: [
+      { pubkey: protocolConfigPda, isSigner: false, isWritable: false },
+      { pubkey: pda, isSigner: false, isWritable: true },
+      { pubkey: vaultPda, isSigner: false, isWritable: true },
+      { pubkey: params.recipient, isSigner: false, isWritable: true },
+      { pubkey: params.creator, isSigner: true, isWritable: true },
+      { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
+    ],
+    data,
+  });
+  return { instruction, pda, vaultPda };
+}
+
+export function buildRefundBountyIx(params: {
+  creator: PublicKey;
+  bountyId: string;
+  programId?: PublicKey;
+}): { instruction: TransactionInstruction; pda: PublicKey; vaultPda: PublicKey } {
+  const programId = params.programId ?? getSolanaConfig().programId;
+  const [pda] = deriveBountyPda(params.bountyId, programId);
+  const [vaultPda] = deriveBountyVaultPda(params.bountyId, programId);
+  const data = anchorInstructionDiscriminator('refund_bounty');
   const instruction = new TransactionInstruction({
     programId,
     keys: [
@@ -513,6 +717,38 @@ export class SolanaCommitmentClient {
       signature,
       slot: status.value?.slot ?? 0,
       explorerUrl: getExplorerTxUrl(signature, this.network),
+    };
+  }
+
+  public async fetchProtocolConfigOnchain() {
+    const [pda] = deriveProtocolConfigPda(this.programId);
+    const info = await this.connection.getAccountInfo(pda, 'confirmed');
+    if (!info) return null;
+    const data = info.data;
+    const expectedDisc = anchorAccountDiscriminator('ProtocolConfig');
+    if (!data.subarray(0, 8).equals(expectedDisc)) {
+      throw new BlockchainError('Invalid ProtocolConfig discriminator');
+    }
+    let offset = 8;
+    const admin = new PublicKey(data.subarray(offset, offset + 32)).toBase58(); offset += 32;
+    const evaluatorAuthority = new PublicKey(data.subarray(offset, offset + 32)).toBase58(); offset += 32;
+    const reviewerAuthority = new PublicKey(data.subarray(offset, offset + 32)).toBase58(); offset += 32;
+    const credentialIssuer = new PublicKey(data.subarray(offset, offset + 32)).toBase58(); offset += 32;
+    const bountyEscrowEnabled = data.readUInt8(offset) === 1; offset += 1;
+    const schemaVersion = data.readUInt16LE(offset); offset += 2;
+    const createdAt = Number(data.readBigInt64LE(offset)); offset += 8;
+    const updatedAt = Number(data.readBigInt64LE(offset));
+    return {
+      pda: pda.toBase58(),
+      explorerUrl: getExplorerAddressUrl(pda.toBase58(), this.network),
+      admin,
+      evaluatorAuthority,
+      reviewerAuthority,
+      credentialIssuer,
+      bountyEscrowEnabled,
+      schemaVersion,
+      createdAt: new Date(createdAt * 1000).toISOString(),
+      updatedAt: new Date(updatedAt * 1000).toISOString(),
     };
   }
 

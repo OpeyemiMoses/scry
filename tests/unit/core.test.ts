@@ -16,6 +16,7 @@ import { auditAnalystClaims } from '@scry/analysts';
 import { computeBrierScore } from '@scry/evaluation';
 import { computeReputationMetrics, wilsonConfidenceInterval } from '@scry/reputation';
 import {
+  deriveProtocolConfigPda,
   deriveResearcherPda,
   deriveDossierPda,
   deriveDossierVersionPda,
@@ -159,9 +160,14 @@ describe('Scry Evaluation, Brier Scoring & Reputation Safeguards', () => {
 describe('Scry Solana PDAs & SIWS Wallet Signature Verification', () => {
   it('derives deterministic PDAs and verifies Ed25519 wallet signatures', () => {
     const kp = Keypair.generate();
+    const [pc1] = deriveProtocolConfigPda();
+    const [pc2] = deriveProtocolConfigPda();
+    expect(pc1.toBase58()).toBe(pc2.toBase58());
+
     const [r1] = deriveResearcherPda(kp.publicKey);
     const [r2] = deriveResearcherPda(kp.publicKey);
     expect(r1.toBase58()).toBe(r2.toBase58());
+    expect(pc1.toBase58()).not.toBe(r1.toBase58());
 
     const [d1] = deriveDossierPda('dossier-uuid-1');
     const [dv1] = deriveDossierVersionPda('dossier-uuid-1', 1);

@@ -9,6 +9,70 @@ pub const PROGRAM_SCHEMA_VERSION: u16 = 1;
 pub mod scry {
     use super::*;
 
+    /// 0a. Initialize singleton ProtocolConfig PDA governing authorized evaluators, reviewers, issuers, and escrow circuit breaker
+    pub fn initialize_protocol(
+        ctx: Context<InitializeProtocol>,
+        evaluator_authority: Pubkey,
+        reviewer_authority: Pubkey,
+        credential_issuer: Pubkey,
+        bounty_escrow_enabled: bool,
+    ) -> Result<()> {
+        let clock = Clock::get()?;
+        let config = &mut ctx.accounts.protocol_config;
+        config.admin = ctx.accounts.admin.key();
+        config.evaluator_authority = evaluator_authority;
+        config.reviewer_authority = reviewer_authority;
+        config.credential_issuer = credential_issuer;
+        config.bounty_escrow_enabled = bounty_escrow_enabled;
+        config.schema_version = PROGRAM_SCHEMA_VERSION;
+        config.created_at = clock.unix_timestamp;
+        config.updated_at = clock.unix_timestamp;
+        config.bump = ctx.bumps.protocol_config;
+
+        emit!(ProtocolConfigUpdated {
+            config: config.key(),
+            admin: config.admin,
+            evaluator_authority,
+            reviewer_authority,
+            credential_issuer,
+            bounty_escrow_enabled,
+            timestamp: clock.unix_timestamp,
+        });
+        Ok(())
+    }
+
+    /// 0b. Update ProtocolConfig authorities or toggle bounty escrow circuit breaker (admin only)
+    pub fn update_protocol_config(
+        ctx: Context<UpdateProtocolConfig>,
+        new_admin: Pubkey,
+        evaluator_authority: Pubkey,
+        reviewer_authority: Pubkey,
+        credential_issuer: Pubkey,
+        bounty_escrow_enabled: bool,
+    ) -> Result<()> {
+        let config = &mut ctx.accounts.protocol_config;
+        require!(config.admin == ctx.accounts.admin.key(), ScryError::Unauthorized);
+
+        let clock = Clock::get()?;
+        config.admin = new_admin;
+        config.evaluator_authority = evaluator_authority;
+        config.reviewer_authority = reviewer_authority;
+        config.credential_issuer = credential_issuer;
+        config.bounty_escrow_enabled = bounty_escrow_enabled;
+        config.updated_at = clock.unix_timestamp;
+
+        emit!(ProtocolConfigUpdated {
+            config: config.key(),
+            admin: config.admin,
+            evaluator_authority,
+            reviewer_authority,
+            credential_issuer,
+            bounty_escrow_enabled,
+            timestamp: clock.unix_timestamp,
+        });
+        Ok(())
+    }
+
     /// 1. Initialize researcher identity PDA tied to signer wallet
     pub fn initialize_researcher(
         ctx: Context<InitializeResearcher>,
@@ -214,7 +278,7 @@ pub mod scry {
         Ok(())
     }
 
-    /// 6. Commit an evaluated forecast outcome onchain
+    /// 6. Commit an evaluated forecast outcome onchain (authorized evaluator only, after resolution timestamp)
     pub fn commit_outcome(
         ctx: Context<CommitOutcome>,
         forecast_id_hash: [u8; 32],
@@ -223,6 +287,12 @@ pub mod scry {
         evaluator_version: u16,
         result_category: u8,
     ) -> Result<()> {
+        let config = &ctx.accounts.protocol_config;
+        let signer = ctx.accounts.evaluator.key();
+        require!(
+            signer == config.evaluator_authority || signer == config.admin,
+            ScryError::Unauthorized
+        );
         require!(outcome_hash != [0u8; 32], ScryError::InvalidHash);
         require!(evidence_reference_hash != [0u8; 32], ScryError::InvalidHash);
         require!(result_category <= 7, ScryError::InvalidArgument);
@@ -231,6 +301,10 @@ pub mod scry {
         require!(!forecast.is_resolved, ScryError::AlreadyResolved);
 
         let clock = Clock::get()?;
+        require!(
+            clock.unix_timestamp >= forecast.resolution_timestamp,
+            ScryError::ResolutionNotReached
+        );
         forecast.is_resolved = true;
 
         let outcome = &mut ctx.accounts.outcome;
@@ -239,7 +313,7 @@ pub mod scry {
         outcome.evidence_reference_hash = evidence_reference_hash;
         outcome.evaluator_version = evaluator_version;
         outcome.result_category = result_category;
-        outcome.evaluator = ctx.accounts.evaluator.key();
+        outcome.evaluator = signer;
         outcome.resolved_at = clock.unix_timestamp;
         outcome.bump = ctx.bumps.outcome;
 
@@ -254,7 +328,7 @@ pub mod scry {
         Ok(())
     }
 
-    /// 7. Register a performance / reputation credential onchain
+    /// 7. Register a performance / reputation credential onchain (authorized issuer only)
     pub fn register_credential(
         ctx: Context<RegisterCredential>,
         credential_id_hash: [u8; 32],
@@ -263,6 +337,12 @@ pub mod scry {
         score_bps: u32,
         sample_size: u32,
     ) -> Result<()> {
+        let config = &ctx.accounts.protocol_config;
+        let signer = ctx.accounts.issuer.key();
+        require!(
+            signer == config.credential_issuer || signer == config.admin,
+            ScryError::Unauthorized
+        );
         require!(credential_id_hash != [0u8; 32], ScryError::InvalidHash);
         require!(metadata_hash != [0u8; 32], ScryError::InvalidHash);
 
@@ -270,7 +350,7 @@ pub mod scry {
         let cred = &mut ctx.accounts.credential;
         cred.credential_id_hash = credential_id_hash;
         cred.researcher = ctx.accounts.researcher.key();
-        cred.issuer = ctx.accounts.issuer.key();
+        cred.issuer = signer;
         cred.credential_type = credential_type;
         cred.metadata_hash = metadata_hash;
         cred.score_bps = score_bps;
@@ -322,12 +402,18 @@ pub mod scry {
         Ok(())
     }
 
-    /// 9. Resolve an open dispute with immutable resolution hash
+    /// 9. Resolve an open dispute with immutable resolution hash (authorized reviewer only)
     pub fn resolve_dispute(
         ctx: Context<ResolveDispute>,
         status: u8,
         resolution_hash: [u8; 32],
     ) -> Result<()> {
+        let config = &ctx.accounts.protocol_config;
+        let signer = ctx.accounts.reviewer.key();
+        require!(
+            signer == config.reviewer_authority || signer == config.admin,
+            ScryError::Unauthorized
+        );
         require!(status == 1 || status == 2, ScryError::InvalidArgument);
         require!(resolution_hash != [0u8; 32], ScryError::InvalidHash);
 
@@ -337,7 +423,7 @@ pub mod scry {
         let clock = Clock::get()?;
         dispute.status = status;
         dispute.resolution_hash = resolution_hash;
-        dispute.reviewer = ctx.accounts.reviewer.key();
+        dispute.reviewer = signer;
         dispute.resolved_at = clock.unix_timestamp;
 
         emit!(DisputeResolved {
@@ -389,11 +475,29 @@ pub mod scry {
         Ok(())
     }
 
-    /// 11. Fund a research bounty escrow vault with SOL
+    /// 11. Fund a research bounty escrow vault with SOL (guarded by escrow circuit breaker, deadline, rent minimum, and cap)
     pub fn fund_bounty(ctx: Context<FundBounty>, amount_lamports: u64) -> Result<()> {
+        require!(
+            ctx.accounts.protocol_config.bounty_escrow_enabled,
+            ScryError::EscrowPaused
+        );
         require!(amount_lamports > 0, ScryError::InvalidAmount);
         let bounty = &mut ctx.accounts.bounty;
         require!(bounty.status == 0 || bounty.status == 1, ScryError::InvalidBountyState);
+
+        let clock = Clock::get()?;
+        require!(clock.unix_timestamp < bounty.deadline_timestamp, ScryError::DeadlinePassed);
+
+        let rent_min = Rent::get()?.minimum_balance(0);
+        if ctx.accounts.bounty_vault.lamports() == 0 {
+            require!(amount_lamports >= rent_min, ScryError::BelowRentMinimum);
+        }
+
+        let new_funded = bounty
+            .funded_lamports
+            .checked_add(amount_lamports)
+            .ok_or(ScryError::ArithmeticOverflow)?;
+        require!(new_funded <= bounty.reward_lamports, ScryError::OverfundedBounty);
 
         let cpi_ctx = CpiContext::new(
             ctx.accounts.system_program.to_account_info(),
@@ -404,10 +508,7 @@ pub mod scry {
         );
         system_program::transfer(cpi_ctx, amount_lamports)?;
 
-        bounty.funded_lamports = bounty
-            .funded_lamports
-            .checked_add(amount_lamports)
-            .ok_or(ScryError::ArithmeticOverflow)?;
+        bounty.funded_lamports = new_funded;
         if bounty.funded_lamports >= bounty.reward_lamports {
             bounty.status = 1; // Funded
         }
@@ -422,13 +523,21 @@ pub mod scry {
         Ok(())
     }
 
-    /// 12. Release escrowed bounty reward to accepted researcher
+    /// 12. Release escrowed bounty reward to accepted researcher (guarded by escrow circuit breaker and vault solvency)
     pub fn release_bounty(ctx: Context<ReleaseBounty>) -> Result<()> {
+        require!(
+            ctx.accounts.protocol_config.bounty_escrow_enabled,
+            ScryError::EscrowPaused
+        );
         let bounty = &mut ctx.accounts.bounty;
         require!(bounty.creator == ctx.accounts.creator.key(), ScryError::Unauthorized);
         require!(bounty.status == 1, ScryError::InvalidBountyState);
         let amount = bounty.funded_lamports;
         require!(amount > 0, ScryError::InvalidAmount);
+        require!(
+            ctx.accounts.bounty_vault.lamports() >= amount,
+            ScryError::InsufficientVaultBalance
+        );
 
         let bounty_id_hash = bounty.bounty_id_hash;
         let vault_bump = bounty.vault_bump;
@@ -458,7 +567,7 @@ pub mod scry {
         Ok(())
     }
 
-    /// 13. Refund escrowed bounty back to creator after deadline
+    /// 13. Refund escrowed bounty back to creator after deadline (always available even when escrow is paused)
     pub fn refund_bounty(ctx: Context<RefundBounty>) -> Result<()> {
         let bounty = &mut ctx.accounts.bounty;
         require!(bounty.creator == ctx.accounts.creator.key(), ScryError::Unauthorized);
@@ -468,6 +577,10 @@ pub mod scry {
 
         let amount = bounty.funded_lamports;
         if amount > 0 {
+            require!(
+                ctx.accounts.bounty_vault.lamports() >= amount,
+                ScryError::InsufficientVaultBalance
+            );
             let bounty_id_hash = bounty.bounty_id_hash;
             let vault_bump = bounty.vault_bump;
             let seeds: &[&[u8]] = &[b"bounty_vault", bounty_id_hash.as_ref(), &[vault_bump]];
@@ -635,8 +748,39 @@ pub struct RegisterForecast<'info> {
 }
 
 #[derive(Accounts)]
+pub struct InitializeProtocol<'info> {
+    #[account(
+        init,
+        payer = admin,
+        space = 8 + ProtocolConfig::INIT_SPACE,
+        seeds = [b"protocol_config"],
+        bump
+    )]
+    pub protocol_config: Account<'info, ProtocolConfig>,
+    #[account(mut)]
+    pub admin: Signer<'info>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct UpdateProtocolConfig<'info> {
+    #[account(
+        mut,
+        seeds = [b"protocol_config"],
+        bump = protocol_config.bump
+    )]
+    pub protocol_config: Account<'info, ProtocolConfig>,
+    pub admin: Signer<'info>,
+}
+
+#[derive(Accounts)]
 #[instruction(forecast_id_hash: [u8; 32])]
 pub struct CommitOutcome<'info> {
+    #[account(
+        seeds = [b"protocol_config"],
+        bump = protocol_config.bump
+    )]
+    pub protocol_config: Account<'info, ProtocolConfig>,
     #[account(
         mut,
         seeds = [b"forecast", forecast_id_hash.as_ref()],
@@ -659,6 +803,11 @@ pub struct CommitOutcome<'info> {
 #[derive(Accounts)]
 #[instruction(credential_id_hash: [u8; 32])]
 pub struct RegisterCredential<'info> {
+    #[account(
+        seeds = [b"protocol_config"],
+        bump = protocol_config.bump
+    )]
+    pub protocol_config: Account<'info, ProtocolConfig>,
     /// CHECK: Researcher wallet receiving credential
     pub researcher: UncheckedAccount<'info>,
     #[account(
@@ -692,7 +841,16 @@ pub struct OpenDispute<'info> {
 
 #[derive(Accounts)]
 pub struct ResolveDispute<'info> {
-    #[account(mut)]
+    #[account(
+        seeds = [b"protocol_config"],
+        bump = protocol_config.bump
+    )]
+    pub protocol_config: Account<'info, ProtocolConfig>,
+    #[account(
+        mut,
+        seeds = [b"dispute", dispute.record_id_hash.as_ref(), dispute.challenger.as_ref()],
+        bump = dispute.bump
+    )]
     pub dispute: Account<'info, DisputeAccount>,
     pub reviewer: Signer<'info>,
 }
@@ -723,6 +881,11 @@ pub struct CreateBounty<'info> {
 #[derive(Accounts)]
 pub struct FundBounty<'info> {
     #[account(
+        seeds = [b"protocol_config"],
+        bump = protocol_config.bump
+    )]
+    pub protocol_config: Account<'info, ProtocolConfig>,
+    #[account(
         mut,
         seeds = [b"bounty", bounty.bounty_id_hash.as_ref()],
         bump = bounty.bump
@@ -741,6 +904,11 @@ pub struct FundBounty<'info> {
 
 #[derive(Accounts)]
 pub struct ReleaseBounty<'info> {
+    #[account(
+        seeds = [b"protocol_config"],
+        bump = protocol_config.bump
+    )]
+    pub protocol_config: Account<'info, ProtocolConfig>,
     #[account(
         mut,
         seeds = [b"bounty", bounty.bounty_id_hash.as_ref()],
@@ -800,6 +968,20 @@ pub struct PaySubscription<'info> {
 }
 
 // ============================= STATE =============================
+
+#[account]
+#[derive(InitSpace)]
+pub struct ProtocolConfig {
+    pub admin: Pubkey,
+    pub evaluator_authority: Pubkey,
+    pub reviewer_authority: Pubkey,
+    pub credential_issuer: Pubkey,
+    pub bounty_escrow_enabled: bool,
+    pub schema_version: u16,
+    pub created_at: i64,
+    pub updated_at: i64,
+    pub bump: u8,
+}
 
 #[account]
 #[derive(InitSpace)]
@@ -946,6 +1128,17 @@ pub struct SubscriptionReceiptAccount {
 }
 
 // ============================= EVENTS =============================
+
+#[event]
+pub struct ProtocolConfigUpdated {
+    pub config: Pubkey,
+    pub admin: Pubkey,
+    pub evaluator_authority: Pubkey,
+    pub reviewer_authority: Pubkey,
+    pub credential_issuer: Pubkey,
+    pub bounty_escrow_enabled: bool,
+    pub timestamp: i64,
+}
 
 #[event]
 pub struct ResearcherInitialized {
@@ -1106,4 +1299,16 @@ pub enum ScryError {
     InvalidBountyState,
     #[msg("Bounty deadline has not been reached yet")]
     DeadlineNotReached,
+    #[msg("Forecast resolution timestamp has not been reached yet")]
+    ResolutionNotReached,
+    #[msg("Bounty escrow is currently paused by protocol configuration")]
+    EscrowPaused,
+    #[msg("Bounty deadline has already passed")]
+    DeadlinePassed,
+    #[msg("Initial escrow deposit must meet Solana rent-exempt minimum")]
+    BelowRentMinimum,
+    #[msg("Deposit would exceed declared bounty reward amount")]
+    OverfundedBounty,
+    #[msg("Escrow vault balance is insufficient for payout")]
+    InsufficientVaultBalance,
 }
