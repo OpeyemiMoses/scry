@@ -381,6 +381,22 @@ export async function registerDossierRoutes(app: FastifyInstance) {
       if (!body.walletAddress) throw new ValidationError('walletAddress required for prepare_wallet_tx');
       const author = new PublicKey(body.walletAddress);
       const ixs = [];
+
+      if (dossier.evidenceSnapshotId) {
+        const [snap] = await db.select().from(evidenceSnapshots).where(eq(evidenceSnapshots.id, dossier.evidenceSnapshotId));
+        const existingEvOnchain = await solana.fetchEvidenceRootOnchain(dossier.evidenceSnapshotId);
+        if (snap && !existingEvOnchain) {
+          const { instruction: evIx } = buildCommitEvidenceRootIx({
+            author,
+            snapshotId: snap.id,
+            merkleRootHex: snap.merkleRoot,
+            leafCount: snap.recordCount,
+            programId: solana.programId,
+          });
+          ixs.push(evIx);
+        }
+      }
+
       if (!existingDossierOnchain) {
         const { instruction } = buildRegisterDossierIx({
           author,
@@ -416,27 +432,55 @@ export async function registerDossierRoutes(app: FastifyInstance) {
       };
     }
 
-    // Mode 2: Confirm user-signed txSignature onchain
+    // Mode 2: Confirm user-signed txSignature onchain (with brief RPC indexing retry)
     if (body.mode === 'confirm_wallet_tx') {
       if (!body.txSignature || !body.walletAddress) {
         throw new ValidationError('txSignature and walletAddress are required');
       }
-      const onchain = await solana.fetchDossierOnchain(id);
+      let onchain = await solana.fetchDossierOnchain(id);
+      for (let attempt = 0; attempt < 5 && (!onchain || onchain.contentHash !== latestVer.contentHash); attempt++) {
+        await new Promise((r) => setTimeout(r, 1200));
+        onchain = await solana.fetchDossierOnchain(id);
+      }
       if (!onchain || onchain.contentHash !== latestVer.contentHash) {
         throw new ConflictError('Onchain Solana PDA commitment does not match dossier content hash yet');
       }
-      await db.insert(dossierCommitments).values({
-        dossierId: id,
-        dossierVersionId: latestVer.id,
-        network: solana.network,
-        programId: solana.programId.toBase58(),
-        pdaAddress: onchain.pda,
-        authorWallet: body.walletAddress,
-        contentHash: latestVer.contentHash,
-        evidenceRootHash: latestVer.evidenceRootHash,
-        txSignature: body.txSignature,
-        status: 'confirmed',
-      });
+      if (dossier.evidenceSnapshotId) {
+        const evOnchain = await solana.fetchEvidenceRootOnchain(dossier.evidenceSnapshotId);
+        if (evOnchain) {
+          await db
+            .update(evidenceMerkleRoots)
+            .set({ onchainAddress: evOnchain.pda, committedAt: new Date() })
+            .where(eq(evidenceMerkleRoots.snapshotId, dossier.evidenceSnapshotId));
+        }
+      }
+      await db
+        .insert(dossierCommitments)
+        .values({
+          dossierId: id,
+          dossierVersionId: latestVer.id,
+          network: solana.network,
+          programId: solana.programId.toBase58(),
+          pdaAddress: onchain.pda,
+          authorWallet: body.walletAddress,
+          contentHash: latestVer.contentHash,
+          evidenceRootHash: latestVer.evidenceRootHash,
+          txSignature: body.txSignature,
+          status: 'confirmed',
+        })
+        .onConflictDoNothing();
+      await db
+        .insert(transactionRecords)
+        .values({
+          network: solana.network,
+          signature: body.txSignature,
+          instructionName: latestVer.versionNumber === 1 ? 'register_dossier' : 'register_dossier_version',
+          signerWallet: body.walletAddress,
+          status: 'confirmed',
+          confirmedAt: new Date(),
+          metadata: { dossierId: id, version: latestVer.versionNumber },
+        })
+        .onConflictDoNothing();
       await db
         .update(dossiers)
         .set({ publicationState: 'published', publishedAt: new Date(), updatedAt: new Date() })
@@ -507,30 +551,36 @@ export async function registerDossierRoutes(app: FastifyInstance) {
       visibility: dossier.visibility,
     });
 
-    await db.insert(dossierCommitments).values({
-      dossierId: id,
-      dossierVersionId: latestVer.id,
-      network: solana.network,
-      programId: solana.programId.toBase58(),
-      pdaAddress: dossierPda.toBase58(),
-      authorWallet: authority.publicKey.toBase58(),
-      contentHash: latestVer.contentHash,
-      evidenceRootHash: latestVer.evidenceRootHash,
-      txSignature: txResult.signature,
-      slot: txResult.slot,
-      status: 'confirmed',
-    });
+    await db
+      .insert(dossierCommitments)
+      .values({
+        dossierId: id,
+        dossierVersionId: latestVer.id,
+        network: solana.network,
+        programId: solana.programId.toBase58(),
+        pdaAddress: dossierPda.toBase58(),
+        authorWallet: authority.publicKey.toBase58(),
+        contentHash: latestVer.contentHash,
+        evidenceRootHash: latestVer.evidenceRootHash,
+        txSignature: txResult.signature,
+        slot: txResult.slot,
+        status: 'confirmed',
+      })
+      .onConflictDoNothing();
 
-    await db.insert(transactionRecords).values({
-      network: solana.network,
-      signature: txResult.signature,
-      instructionName: latestVer.versionNumber === 1 ? 'register_dossier' : 'register_dossier_version',
-      signerWallet: authority.publicKey.toBase58(),
-      status: 'confirmed',
-      slot: txResult.slot,
-      confirmedAt: new Date(),
-      metadata: { dossierId: id, version: latestVer.versionNumber },
-    });
+    await db
+      .insert(transactionRecords)
+      .values({
+        network: solana.network,
+        signature: txResult.signature,
+        instructionName: latestVer.versionNumber === 1 ? 'register_dossier' : 'register_dossier_version',
+        signerWallet: authority.publicKey.toBase58(),
+        status: 'confirmed',
+        slot: txResult.slot,
+        confirmedAt: new Date(),
+        metadata: { dossierId: id, version: latestVer.versionNumber },
+      })
+      .onConflictDoNothing();
 
     await db
       .insert(chainRecords)

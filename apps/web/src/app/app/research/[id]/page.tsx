@@ -178,66 +178,80 @@ export default function ResearchExecutionPage({
   };
 
   const handlePublishDossier = async () => {
-    if (!run?.dossierId) return;
+    if (!run?.dossierId || publishing) return;
     setPublishError(null);
     setGasNotice(null);
 
-    if (walletAddress) {
-      const latestBalance = await refreshSolBalance();
-      if (latestBalance !== null && latestBalance < 0.005) {
-        setPublishError(
-          `Not enough SOL for gas fees. Your wallet has ${latestBalance.toFixed(4)} SOL (at least 0.005 SOL is needed to sign and store this proof on Solana ${SOLANA_NETWORK}).`
-        );
-        return;
-      }
+    if (!user) {
+      openAuthModal('wallet');
+      return;
+    }
+
+    const activeWallet = walletAddress || user.wallets?.[0]?.address;
+    if (!activeWallet) {
+      setPublishError('No Solana wallet is linked to your account yet. Please sign in with Privy first.');
+      return;
+    }
+
+    const latestBalance = await refreshSolBalance();
+    if (latestBalance !== null && latestBalance < 0.005) {
+      setPublishError(
+        `Not enough SOL for gas fees. Your wallet has ${latestBalance.toFixed(4)} SOL (at least 0.005 SOL is needed to sign and store this proof on Solana ${SOLANA_NETWORK}).`
+      );
+      return;
     }
 
     setPublishing(true);
     try {
-      const res = await clientApiFetch<{
-        dossier?: { id: string };
-        solanaCommitment?: {
-          mode?: string;
-          txSignature?: string;
-          serializedTransaction?: string;
-          explorerUrl?: string;
-        };
-      }>(`/api/v1/dossiers/${run.dossierId}/publish`, {
-        method: 'POST',
-        body: JSON.stringify({
-          authorWallet: walletAddress || undefined,
-          commitOnchain: true,
-        }),
-      });
+      const prep = await clientApiFetch<{ serializedBase64?: string }>(
+        `/api/v1/dossiers/${run.dossierId}/publish`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            mode: 'prepare_wallet_tx',
+            walletAddress: activeWallet,
+            makePublic: true,
+          }),
+        }
+      );
 
-      if (!res.ok || !res.data) {
-        setPublishError(res.error?.message || 'Publication failed.');
+      if (!prep.ok || !prep.data?.serializedBase64) {
+        setPublishError(prep.error?.message || 'Unable to prepare Solana verification transaction.');
         return;
       }
 
-      const sc = res.data.solanaCommitment;
-      if (sc?.serializedTransaction && walletAddress) {
-        try {
-          const sig = await signAndSendSerializedTx(sc.serializedTransaction);
-          setPublishResult({
-            txSignature: sig,
-            explorerUrl: `https://explorer.solana.com/tx/${sig}?cluster=${SOLANA_NETWORK}`,
-            dossierId: run.dossierId,
-          });
-          return;
-        } catch (err) {
-          setPublishError(
-            err instanceof Error ? err.message : 'Wallet transaction signature was declined.'
-          );
-          return;
-        }
-      }
+      const sig = await signAndSendSerializedTx(prep.data.serializedBase64);
 
-      setPublishResult({
-        txSignature: sc?.txSignature,
-        explorerUrl: sc?.explorerUrl,
-        dossierId: run.dossierId,
-      });
+      const confirm = await clientApiFetch<{ explorerTxUrl?: string }>(
+        `/api/v1/dossiers/${run.dossierId}/publish`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            mode: 'confirm_wallet_tx',
+            walletAddress: activeWallet,
+            txSignature: sig,
+          }),
+        }
+      );
+
+      if (confirm.ok) {
+        setPublishResult({
+          txSignature: sig,
+          explorerUrl:
+            confirm.data?.explorerTxUrl ||
+            `https://explorer.solana.com/tx/${sig}?cluster=${SOLANA_NETWORK}`,
+          dossierId: run.dossierId,
+        });
+      } else {
+        setPublishError(
+          confirm.error?.message ||
+            'Transaction signed on Solana, waiting for confirmation. Open the verification page to inspect.'
+        );
+      }
+    } catch (err) {
+      setPublishError(
+        err instanceof Error ? err.message : 'Wallet transaction signature was declined.'
+      );
     } finally {
       setPublishing(false);
     }

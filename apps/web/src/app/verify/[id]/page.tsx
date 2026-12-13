@@ -26,6 +26,28 @@ interface VerifyPayload {
   authorUserId?: string;
   visibility?: string;
   checks: Record<string, boolean>;
+  hashes?: {
+    storedContentHash?: string | null;
+    recomputedContentHash?: string | null;
+    storedEvidenceRoot?: string | null;
+    recomputedEvidenceRoot?: string | null;
+  };
+  solana?: {
+    network?: string;
+    programId?: string;
+    onchainDossier?: {
+      pda?: string;
+      explorerUrl?: string;
+      author?: string;
+      createdAt?: string;
+    } | null;
+    commitments?: Array<{
+      pdaAddress?: string;
+      txSignature?: string;
+      explorerTxUrl?: string;
+      explorerPdaUrl?: string;
+    }>;
+  };
   offchain?: {
     contentHash?: string;
     evidenceRootHash?: string;
@@ -144,17 +166,19 @@ export default function VerifyDossierPage({
                   <ScryButton href={`/dossiers/${verify.dossierId}`} variant="secondary" size="sm">
                     <span>Read Full Dossier</span>
                   </ScryButton>
-                  {verify.onchain?.pda && (
+                  {(verify.solana?.onchainDossier?.pda || verify.solana?.commitments?.[0]?.explorerTxUrl || verify.onchain?.pda) && (
                     <a
                       href={
-                        verify.onchain.explorerUrl ||
-                        `https://explorer.solana.com/address/${verify.onchain.pda}?cluster=${SOLANA_NETWORK}`
+                        verify.solana?.commitments?.[0]?.explorerTxUrl ||
+                        verify.solana?.onchainDossier?.explorerUrl ||
+                        verify.onchain?.explorerUrl ||
+                        `https://explorer.solana.com/address/${verify.solana?.onchainDossier?.pda || verify.onchain?.pda}?cluster=${SOLANA_NETWORK}`
                       }
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex min-h-[42px] items-center gap-2 rounded-[14px] bg-[#0D3B22] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#16A34A]"
                     >
-                      <span>View Public Record</span>
+                      <span>View on Solana Explorer</span>
                       <ExternalLink className="h-3.5 w-3.5" />
                     </a>
                   )}
@@ -244,15 +268,29 @@ export default function VerifyDossierPage({
                   <div className="rounded-[12px] bg-white p-3">
                     <div className="text-[#64786C]">Document Fingerprint</div>
                     <div className="mt-1 break-all font-mono text-[#0D3B22]">
-                      {verify.offchain?.contentHash || 'Unavailable'}
+                      {verify.hashes?.recomputedContentHash ||
+                        verify.hashes?.storedContentHash ||
+                        verify.offchain?.contentHash ||
+                        'Unavailable'}
                     </div>
                   </div>
                   <div className="rounded-[12px] bg-white p-3">
                     <div className="text-[#64786C]">Evidence Snapshot Fingerprint</div>
                     <div className="mt-1 break-all font-mono text-[#0D3B22]">
-                      {verify.offchain?.evidenceRootHash || 'Unavailable'}
+                      {verify.hashes?.recomputedEvidenceRoot ||
+                        verify.hashes?.storedEvidenceRoot ||
+                        verify.offchain?.evidenceRootHash ||
+                        'Unavailable'}
                     </div>
                   </div>
+                  {(verify.solana?.onchainDossier?.pda || verify.solana?.commitments?.[0]?.pdaAddress) && (
+                    <div className="rounded-[12px] bg-white p-3 sm:col-span-2">
+                      <div className="text-[#64786C]">Solana Public Record Address ({verify.solana?.network || SOLANA_NETWORK})</div>
+                      <div className="mt-1 break-all font-mono text-[#0D3B22]">
+                        {verify.solana?.onchainDossier?.pda || verify.solana?.commitments?.[0]?.pdaAddress}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
