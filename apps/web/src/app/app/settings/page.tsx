@@ -15,9 +15,10 @@ import {
   Wallet,
 } from 'lucide-react';
 import { AppShell } from '@/components/app/AppShell';
+import { StatePanel } from '@/components/app/StatePanel';
 import { ScryButton } from '@/components/ScryButton';
 import { ScryCard } from '@/components/ScryCard';
-import { PrivyMark, PrivyWordmark } from '@/components/PrivyLogo';
+import { PrivyMark } from '@/components/PrivyLogo';
 import { useScryAuth } from '@/components/providers/ScryProviders';
 import { useScryTheme } from '@/components/providers/ThemeProvider';
 import { explorerAddressUrl, SOLANA_NETWORK } from '@/lib/api';
@@ -323,23 +324,17 @@ export default function AppSettingsPage() {
           </ScryCard>
         </div>
       ) : (
-        <div className="mx-auto max-w-[460px] rounded-[24px] border border-[#E6EAE7] bg-white p-8 text-center">
-          <div className="mx-auto inline-flex items-center justify-center rounded-[14px] border border-[#E6EAE7] bg-[#F8F9F8] px-4 py-2.5 text-[#0D3B22]">
-            <PrivyWordmark className="h-6 w-auto" />
-          </div>
-          <h2 className="mt-5 text-[19px] font-semibold tracking-[-0.02em] text-[#0D3B22]">
-            Sign in to access Settings
-          </h2>
-          <p className="mt-2 text-[13.5px] leading-relaxed text-[#556B5E]">
-            You are currently browsing as a guest. Sign in with Privy to manage appearance, export your dedicated Solana wallet, and view account details.
-          </p>
-          <div className="mt-6 flex justify-center">
+        <StatePanel
+          mascotState="wink"
+          title="Sign in to access Settings"
+          description="You are currently browsing as a guest. Sign in with Privy to manage appearance, export your dedicated Solana wallet, and view account details."
+          action={
             <ScryButton type="button" variant="primary" size="sm" onClick={loginWithPrivy} className="rounded-[14px]">
               <PrivyMark className="h-4 w-4" />
               <span>Login with Privy</span>
             </ScryButton>
-          </div>
-        </div>
+          }
+        />
       )}
     </AppShell>
   );

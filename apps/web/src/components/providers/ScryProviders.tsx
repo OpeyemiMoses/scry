@@ -10,6 +10,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { usePathname } from 'next/navigation';
 import bs58 from 'bs58';
 import { Connection } from '@solana/web3.js';
 import { createSolanaRpc, createSolanaRpcSubscriptions } from '@solana/kit';
@@ -88,8 +89,6 @@ const solanaConnectors = toSolanaWalletConnectors({
   shouldAutoConnect: true,
 });
 
-const GUEST_MODE_KEY = 'scry_guest_mode';
-
 function extractFirstName(
   googleName?: string | null,
   fallbackDisplay?: string | null,
@@ -127,6 +126,7 @@ function ScryPrivyAuthBridge({ children }: { children: ReactNode }) {
   const { exportWallet } = useExportWallet();
   const { signAndSendTransaction } = useSignAndSendTransaction();
 
+  const pathname = usePathname();
   const [scryUser, setScryUser] = useState<ScryUser | null>(null);
   const [backendFirstName, setBackendFirstName] = useState<string | null>(null);
   const [guestMode, setGuestMode] = useState(false);
@@ -135,32 +135,19 @@ function ScryPrivyAuthBridge({ children }: { children: ReactNode }) {
   const lastSyncKeyRef = useRef<string | null>(null);
   const autoCreateAttemptedRef = useRef(false);
 
+  // Reset guest mode whenever user leaves /app so clicking "Open App" always shows the sign-in screen
   useEffect(() => {
-    try {
-      if (typeof window !== 'undefined' && window.sessionStorage.getItem(GUEST_MODE_KEY) === '1') {
-        setGuestMode(true);
-      }
-    } catch {
-      // Ignore storage access errors
+    if (pathname && !pathname.startsWith('/app')) {
+      setGuestMode(false);
     }
-  }, []);
+  }, [pathname]);
 
   const enterGuestMode = useCallback(() => {
     setGuestMode(true);
-    try {
-      window.sessionStorage.setItem(GUEST_MODE_KEY, '1');
-    } catch {
-      // Ignore storage access errors
-    }
   }, []);
 
   const exitGuestMode = useCallback(() => {
     setGuestMode(false);
-    try {
-      window.sessionStorage.removeItem(GUEST_MODE_KEY);
-    } catch {
-      // Ignore storage access errors
-    }
   }, []);
 
   const privyEmail = useMemo(() => {

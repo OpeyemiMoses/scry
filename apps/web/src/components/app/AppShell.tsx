@@ -33,8 +33,8 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { ScryLogo } from '@scry/ui';
-import { PrivyMark, PrivyWordmark } from '@/components/PrivyLogo';
+import { ScryLogo, ScryMascot } from '@scry/ui';
+import { PrivyMark } from '@/components/PrivyLogo';
 import { useScryAuth } from '@/components/providers/ScryProviders';
 import { useScryTheme } from '@/components/providers/ThemeProvider';
 import { ScryButton } from '@/components/ScryButton';
@@ -175,11 +175,17 @@ export function AppShell({
           </div>
 
           <div className="rounded-[28px] border border-[#E6EAE7] bg-white p-8 text-center shadow-[0_24px_70px_rgba(13,59,34,0.08)] sm:p-10">
-            <div className="mx-auto inline-flex items-center justify-center rounded-[18px] border border-[#E6EAE7] bg-[#F8F9F8] px-5 py-3 text-[#0D3B22]">
-              <PrivyWordmark className="h-7 w-auto" />
+            <div className="mx-auto flex justify-center">
+              <ScryMascot
+                state="wink"
+                goggles
+                size={104}
+                showGroundTrack={false}
+                label="Scry sign in companion"
+              />
             </div>
 
-            <h1 className="mt-6 text-[26px] font-semibold tracking-[-0.03em] text-[#0D3B22]">
+            <h1 className="mt-5 text-[26px] font-semibold tracking-[-0.03em] text-[#0D3B22]">
               Sign in to Scry
             </h1>
             <p className="mt-2.5 text-[14.5px] leading-relaxed text-[#556B5E]">
