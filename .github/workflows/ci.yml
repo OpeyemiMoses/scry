@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: scry-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Typecheck, Unit Tests, Web Build & Hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check repository hygiene (no em/en dashes or leaked secrets)
+        run: |
+          node -e '
+            const { execSync } = require("child_process");
+            const fs = require("fs");
+            const files = execSync("git ls-files").toString().trim().split("\n").filter(Boolean);
+            const secretRegex = /(CG-[A-Za-z0-9]{18,}|gsk_[A-Za-z0-9]{20,}|privy_app_secret_[A-Za-z0-9]{20,}|BEGIN PRIVATE KEY)/;
+            const dashHits = [];
+            const secretHits = [];
+            for (const f of files) {
+              if (/\.(png|jpg|jpeg|svg|ico|woff2?|lock)$/i.test(f) || f === "pnpm-lock.yaml" || f === "Cargo.lock" || f === ".env.example") continue;
+              if (!fs.existsSync(f)) continue;
+              const txt = fs.readFileSync(f, "utf8");
+              if (/[\u2013\u2014]/.test(txt)) dashHits.push(f);
+              if (secretRegex.test(txt)) secretHits.push(f);
+            }
+            if (dashHits.length) {
+              console.error("Em/en dashes found in:", dashHits);
+              process.exit(1);
+            }
+            if (secretHits.length) {
+              console.error("Potential secrets found in:", secretHits);
+              process.exit(1);
+            }
+            console.log("Hygiene check passed across", files.length, "tracked files.");
+          '
+
+      - name: Typecheck all workspace packages
+        run: pnpm typecheck
+
+      - name: Run unit tests
+        run: pnpm test:unit
+
+      - name: Build Next.js web application
+        env:
+          NEXT_PUBLIC_APP_URL: https://scry.devhub.forum
+          NEXT_PUBLIC_API_URL: https://scry-api-production.up.railway.app
+          NEXT_PUBLIC_SOLANA_NETWORK: devnet
+          NEXT_PUBLIC_SOLANA_RPC_URL: https://api.devnet.solana.com
+          NEXT_PUBLIC_SOLANA_PROGRAM_ID: CGjG8LVawxkN6bQpu9e1tMNirdKasqBDcgqQ8W4rzrMF
+          NEXT_PUBLIC_PRIVY_APP_ID: ci-placeholder-privy-id
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: pnpm --filter @scry/web build
