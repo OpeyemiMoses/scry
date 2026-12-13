@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { PublicKey } from '@solana/web3.js';
+import { LAMPORTS_PER_SOL, PublicKey, SystemProgram } from '@solana/web3.js';
 import { PrivyClient } from '@privy-io/server-auth';
 import {
   AuthError,
@@ -482,5 +482,83 @@ export async function registerAuthRoutes(app: FastifyInstance) {
         ...unsigned,
       },
     };
+  });
+
+  app.post('/api/v1/auth/wallet/devnet-fund', { preHandler: requireAuth }, async (req) => {
+    const network = optionalEnv('SOLANA_NETWORK', 'devnet');
+    if (network !== 'devnet') {
+      throw new ValidationError('Free test SOL funding is only available on Solana Devnet');
+    }
+    const body = (req.body || {}) as { walletAddress?: string };
+    if (!body.walletAddress) {
+      throw new ValidationError('walletAddress is required');
+    }
+    let recipient: PublicKey;
+    try {
+      recipient = new PublicKey(body.walletAddress);
+    } catch {
+      throw new ValidationError('Invalid Solana wallet address');
+    }
+
+    const solana = new SolanaCommitmentClient();
+    const currentLamports = await solana.connection.getBalance(recipient, 'confirmed');
+    const MIN_BALANCE = Math.round(0.02 * LAMPORTS_PER_SOL);
+    if (currentLamports >= MIN_BALANCE) {
+      return {
+        ok: true,
+        data: {
+          funded: false,
+          alreadyFunded: true,
+          balanceSol: currentLamports / LAMPORTS_PER_SOL,
+          message: 'Your wallet already has enough Devnet SOL for signing transactions.',
+        },
+      };
+    }
+
+    const topUpLamports = Math.round(0.05 * LAMPORTS_PER_SOL);
+    try {
+      const authority = solana.loadAuthorityKeypair();
+      const ix = SystemProgram.transfer({
+        fromPubkey: authority.publicKey,
+        toPubkey: recipient,
+        lamports: topUpLamports,
+      });
+      const tx = await solana.sendWithKeypair(authority, [ix]);
+      const newBalance = await solana.connection.getBalance(recipient, 'confirmed');
+      return {
+        ok: true,
+        data: {
+          funded: true,
+          amountSol: 0.05,
+          txSignature: tx.signature,
+          explorerUrl: tx.explorerUrl,
+          balanceSol: newBalance / LAMPORTS_PER_SOL,
+          message: 'Added 0.05 Devnet SOL to your wallet so you can sign and verify records.',
+        },
+      };
+    } catch (err) {
+      // Fallback to Solana Devnet RPC airdrop if authority transfer fails
+      try {
+        const sig = await solana.connection.requestAirdrop(recipient, topUpLamports);
+        await solana.connection.confirmTransaction(sig, 'confirmed');
+        const newBalance = await solana.connection.getBalance(recipient, 'confirmed');
+        return {
+          ok: true,
+          data: {
+            funded: true,
+            amountSol: 0.05,
+            txSignature: sig,
+            balanceSol: newBalance / LAMPORTS_PER_SOL,
+            message: 'Airdropped 0.05 Devnet SOL to your wallet.',
+          },
+        };
+      } catch {
+        throw new ValidationError(
+          err instanceof Error
+            ? `Unable to fund Devnet wallet right now: ${err.message}`
+            : 'Unable to fund Devnet wallet right now. Please use faucet.solana.com.'
+        );
+      }
+    }
   });
 }

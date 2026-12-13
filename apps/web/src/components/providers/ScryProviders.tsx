@@ -12,7 +12,7 @@ import {
 } from 'react';
 import { usePathname } from 'next/navigation';
 import bs58 from 'bs58';
-import { Connection } from '@solana/web3.js';
+import { Connection, LAMPORTS_PER_SOL, PublicKey } from '@solana/web3.js';
 import { createSolanaRpc, createSolanaRpcSubscriptions } from '@solana/kit';
 import { PrivyProvider, usePrivy } from '@privy-io/react-auth';
 import {
@@ -62,6 +62,11 @@ interface ScryAuthContextValue {
   embeddedWalletAddress: string | null;
   hasEmbeddedSolanaWallet: boolean;
   walletName: string | null;
+  solBalance: number | null;
+  solBalanceLoading: boolean;
+  hasEnoughGas: boolean;
+  refreshSolBalance: () => Promise<number | null>;
+  requestDevnetGas: () => Promise<{ ok: boolean; message: string; balanceSol?: number }>;
   loginWithPrivy: () => void;
   openAuthModal: (tab?: 'wallet' | 'login' | 'register') => void;
   closeAuthModal: () => void;
@@ -84,6 +89,7 @@ const SOLANA_WS_RPC = SOLANA_RPC.startsWith('https://')
     : 'wss://api.devnet.solana.com';
 const SOLANA_CHAIN_ID =
   SOLANA_NETWORK === 'mainnet-beta' ? 'solana:mainnet' : 'solana:devnet';
+export const MIN_GAS_SOL = 0.005;
 
 const solanaConnectors = toSolanaWalletConnectors({
   shouldAutoConnect: true,
@@ -132,6 +138,8 @@ function ScryPrivyAuthBridge({ children }: { children: ReactNode }) {
   const [guestMode, setGuestMode] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [solBalance, setSolBalance] = useState<number | null>(null);
+  const [solBalanceLoading, setSolBalanceLoading] = useState(false);
   const lastSyncKeyRef = useRef<string | null>(null);
   const autoCreateAttemptedRef = useRef(false);
 
@@ -321,6 +329,67 @@ function ScryPrivyAuthBridge({ children }: { children: ReactNode }) {
     }
   }, [authenticated, embeddedWalletAddress, exportWallet]);
 
+  const refreshSolBalance = useCallback(async (): Promise<number | null> => {
+    if (!linkedSolanaAddress) {
+      setSolBalance(null);
+      return null;
+    }
+    setSolBalanceLoading(true);
+    try {
+      const connection = new Connection(SOLANA_RPC, 'confirmed');
+      const lamports = await connection.getBalance(new PublicKey(linkedSolanaAddress), 'confirmed');
+      const sol = lamports / LAMPORTS_PER_SOL;
+      setSolBalance(sol);
+      return sol;
+    } catch {
+      return null;
+    } finally {
+      setSolBalanceLoading(false);
+    }
+  }, [linkedSolanaAddress]);
+
+  useEffect(() => {
+    if (!authenticated || !linkedSolanaAddress) {
+      setSolBalance(null);
+      return;
+    }
+    void refreshSolBalance();
+  }, [authenticated, linkedSolanaAddress, refreshSolBalance]);
+
+  const requestDevnetGas = useCallback(async (): Promise<{
+    ok: boolean;
+    message: string;
+    balanceSol?: number;
+  }> => {
+    if (!authenticated || !linkedSolanaAddress) {
+      return { ok: false, message: 'Sign in with Privy first to fund your wallet.' };
+    }
+    const res = await clientApiFetch<{
+      funded: boolean;
+      balanceSol?: number;
+      message?: string;
+    }>('/api/v1/auth/wallet/devnet-fund', {
+      method: 'POST',
+      body: JSON.stringify({ walletAddress: linkedSolanaAddress }),
+    });
+    if (res.ok && res.data) {
+      if (typeof res.data.balanceSol === 'number') {
+        setSolBalance(res.data.balanceSol);
+      } else {
+        await refreshSolBalance();
+      }
+      return {
+        ok: true,
+        message: res.data.message || 'Devnet SOL added to your wallet.',
+        balanceSol: res.data.balanceSol,
+      };
+    }
+    return {
+      ok: false,
+      message: res.error?.message || 'Unable to add Devnet SOL right now.',
+    };
+  }, [authenticated, linkedSolanaAddress, refreshSolBalance]);
+
   const signAndSendSerializedTx = useCallback(
     async (base64Tx: string): Promise<string> => {
       if (!authenticated) {
@@ -332,22 +401,59 @@ function ScryPrivyAuthBridge({ children }: { children: ReactNode }) {
           'Your Solana wallet is initializing. Wait a moment or open Settings to inspect your wallet.'
         );
       }
-      const raw = Uint8Array.from(atob(base64Tx), (c) => c.charCodeAt(0));
-      const { signature } = await signAndSendTransaction({
-        transaction: raw,
-        wallet,
-        chain: SOLANA_CHAIN_ID,
-      });
-      const sigBase58 = bs58.encode(signature);
+
+      // Check live SOL balance for gas & account rent BEFORE opening the signing prompt
+      const connection = new Connection(SOLANA_RPC, 'confirmed');
       try {
-        const connection = new Connection(SOLANA_RPC, 'confirmed');
-        await connection.confirmTransaction(sigBase58, 'confirmed');
-      } catch {
-        // Return the confirmed or broadcasted signature even if confirmation polling times out
+        const lamports = await connection.getBalance(new PublicKey(wallet.address), 'confirmed');
+        const currentSol = lamports / LAMPORTS_PER_SOL;
+        setSolBalance(currentSol);
+        if (currentSol < MIN_GAS_SOL) {
+          throw new Error(
+            `Not enough SOL for network fees. Your wallet currently holds ${currentSol.toFixed(4)} SOL, and at least ${MIN_GAS_SOL} SOL is needed to publish and anchor a record on Solana ${SOLANA_NETWORK}.`
+          );
+        }
+      } catch (balErr) {
+        if (balErr instanceof Error && balErr.message.startsWith('Not enough SOL')) {
+          throw balErr;
+        }
+        // If balance RPC temporarily hiccups, continue to simulation and catch gas errors cleanly below
       }
-      return sigBase58;
+
+      const raw = Uint8Array.from(atob(base64Tx), (c) => c.charCodeAt(0));
+      try {
+        const { signature } = await signAndSendTransaction({
+          transaction: raw,
+          wallet,
+          chain: SOLANA_CHAIN_ID,
+        });
+        const sigBase58 = bs58.encode(signature);
+        try {
+          await connection.confirmTransaction(sigBase58, 'confirmed');
+        } catch {
+          // Return the broadcasted signature even if confirmation polling times out
+        }
+        void refreshSolBalance();
+        return sigBase58;
+      } catch (txErr) {
+        const msg = txErr instanceof Error ? txErr.message : String(txErr || '');
+        const lower = msg.toLowerCase();
+        if (
+          lower.includes('insufficient') ||
+          lower.includes('no record of a prior credit') ||
+          lower.includes('0x1') ||
+          lower.includes('not enough sol') ||
+          lower.includes('lamports')
+        ) {
+          void refreshSolBalance();
+          throw new Error(
+            `Not enough SOL for network fees and storage rent. Add at least ${MIN_GAS_SOL} SOL to your wallet before signing.`
+          );
+        }
+        throw txErr;
+      }
     },
-    [authenticated, activeSolanaWallet, signAndSendTransaction]
+    [authenticated, activeSolanaWallet, signAndSendTransaction, refreshSolBalance]
   );
 
   const logout = useCallback(async () => {
@@ -404,6 +510,11 @@ function ScryPrivyAuthBridge({ children }: { children: ReactNode }) {
       walletName: embeddedWalletAddress
         ? 'Privy Solana Wallet'
         : activeSolanaWallet?.standardWallet?.name || (linkedSolanaAddress ? 'Solana Wallet' : null),
+      solBalance,
+      solBalanceLoading,
+      hasEnoughGas: solBalance === null ? true : solBalance >= MIN_GAS_SOL,
+      refreshSolBalance,
+      requestDevnetGas,
       loginWithPrivy,
       openAuthModal,
       closeAuthModal,
@@ -428,6 +539,10 @@ function ScryPrivyAuthBridge({ children }: { children: ReactNode }) {
       linkedSolanaAddress,
       embeddedWalletAddress,
       activeSolanaWallet,
+      solBalance,
+      solBalanceLoading,
+      refreshSolBalance,
+      requestDevnetGas,
       loginWithPrivy,
       openAuthModal,
       closeAuthModal,
@@ -460,6 +575,11 @@ function FallbackUnconfiguredAuth({ children }: { children: ReactNode }) {
       embeddedWalletAddress: null,
       hasEmbeddedSolanaWallet: false,
       walletName: null,
+      solBalance: null,
+      solBalanceLoading: false,
+      hasEnoughGas: false,
+      refreshSolBalance: async () => null,
+      requestDevnetGas: async () => ({ ok: false, message: 'Privy is not configured.' }),
       loginWithPrivy: () => undefined,
       openAuthModal: () => undefined,
       closeAuthModal: () => undefined,

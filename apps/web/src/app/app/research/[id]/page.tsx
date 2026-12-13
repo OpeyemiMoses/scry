@@ -7,6 +7,7 @@ import {
   ArrowRight,
   CheckCircle2,
   Clock,
+  Coins,
   ExternalLink,
   ShieldCheck,
 } from 'lucide-react';
@@ -60,7 +61,18 @@ export default function ResearchExecutionPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
-  const { user, signAndSendSerializedTx, walletAddress, openAuthModal } = useScryAuth();
+  const {
+    user,
+    signAndSendSerializedTx,
+    walletAddress,
+    solBalance,
+    hasEnoughGas,
+    refreshSolBalance,
+    requestDevnetGas,
+    openAuthModal,
+  } = useScryAuth();
+  const [fundingGas, setFundingGas] = useState(false);
+  const [gasNotice, setGasNotice] = useState<string | null>(null);
 
   const [run, setRun] = useState<RunDetail & { inquiry?: { title?: string; question?: string } | null } | null>(null);
   const [events, setEvents] = useState<RunEvent[]>([]);
@@ -133,9 +145,37 @@ export default function ResearchExecutionPage({
     };
   }, [id]);
 
+  const handleGetDevnetGas = async () => {
+    setFundingGas(true);
+    setGasNotice(null);
+    setPublishError(null);
+    try {
+      const res = await requestDevnetGas();
+      if (res.ok) {
+        setGasNotice(res.message);
+      } else {
+        setPublishError(res.message);
+      }
+    } finally {
+      setFundingGas(false);
+    }
+  };
+
   const handlePublishDossier = async () => {
     if (!run?.dossierId) return;
     setPublishError(null);
+    setGasNotice(null);
+
+    if (walletAddress) {
+      const latestBalance = await refreshSolBalance();
+      if (latestBalance !== null && latestBalance < 0.005) {
+        setPublishError(
+          `Not enough SOL for gas fees. Your wallet has ${latestBalance.toFixed(4)} SOL (at least 0.005 SOL is needed to sign and store this proof on Solana ${SOLANA_NETWORK}).`
+        );
+        return;
+      }
+    }
+
     setPublishing(true);
     try {
       const res = await clientApiFetch<{
@@ -308,9 +348,54 @@ export default function ResearchExecutionPage({
           )}
         </div>
 
+        {/* Low Gas Warning Banner before signing */}
+        {run?.dossierId && !publishResult && walletAddress && !hasEnoughGas && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-[#EED39C] bg-[#FDF6E7] p-4">
+            <div className="flex items-start gap-2.5 text-[13px] text-[#6B4B14]">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#B87D14]" />
+              <div>
+                <div className="font-semibold text-[#573B0D]">
+                  Insufficient SOL for network fees ({solBalance !== null ? `${solBalance.toFixed(4)} SOL` : '0.0000 SOL'})
+                </div>
+                <p className="mt-0.5 text-[12.5px]">
+                  You need at least 0.005 SOL in your wallet to sign and anchor this record on Solana ({SOLANA_NETWORK}).
+                </p>
+              </div>
+            </div>
+            {SOLANA_NETWORK === 'devnet' && (
+              <ScryButton
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={() => void handleGetDevnetGas()}
+                className="rounded-[12px]"
+              >
+                <Coins className="h-4 w-4" />
+                <span>{fundingGas ? 'Adding Devnet SOL...' : 'Get Free Devnet SOL'}</span>
+              </ScryButton>
+            )}
+          </div>
+        )}
+
+        {gasNotice && (
+          <div className="mt-4 rounded-[14px] border border-[#B9DFC4] bg-[#EAF8EE] px-4 py-2.5 text-[12.5px] text-[#15803D]">
+            {gasNotice}
+          </div>
+        )}
+
         {publishError && (
-          <div className="mt-4 rounded-[14px] border border-[#EBC5C3] bg-[#FDEEEE] px-4 py-2.5 text-[12.5px] text-[#B63B37]">
-            {publishError}
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[#EBC5C3] bg-[#FDEEEE] px-4 py-3 text-[12.5px] text-[#B63B37]">
+            <span>{publishError}</span>
+            {SOLANA_NETWORK === 'devnet' && publishError.toLowerCase().includes('sol') && (
+              <button
+                type="button"
+                disabled={fundingGas}
+                onClick={() => void handleGetDevnetGas()}
+                className="cursor-pointer rounded-lg bg-[#0D3B22] px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-[#16A34A] disabled:opacity-60"
+              >
+                {fundingGas ? 'Funding...' : 'Get Free Devnet SOL'}
+              </button>
+            )}
           </div>
         )}
 

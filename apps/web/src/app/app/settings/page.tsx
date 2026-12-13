@@ -2,14 +2,17 @@
 
 import { useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   Bell,
   Check,
+  Coins,
   Copy,
   ExternalLink,
   KeyRound,
   LogOut,
   Moon,
   Plus,
+  RefreshCw,
   ShieldCheck,
   Sparkles,
   Sun,
@@ -41,6 +44,11 @@ export default function AppSettingsPage() {
     embeddedWalletAddress,
     hasEmbeddedSolanaWallet,
     walletName,
+    solBalance,
+    solBalanceLoading,
+    hasEnoughGas,
+    refreshSolBalance,
+    requestDevnetGas,
     createDedicatedWallet,
     exportSolanaWallet,
     loginWithPrivy,
@@ -51,6 +59,7 @@ export default function AppSettingsPage() {
   const [copied, setCopied] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [creatingWallet, setCreatingWallet] = useState(false);
+  const [fundingGas, setFundingGas] = useState(false);
   const [walletStatus, setWalletStatus] = useState<string | null>(null);
   const [walletError, setWalletError] = useState<string | null>(null);
   const [prefs, setPrefs] = useState<NotifPrefs>({
@@ -112,6 +121,22 @@ export default function AppSettingsPage() {
       );
     } finally {
       setExporting(false);
+    }
+  };
+
+  const handleGetDevnetGas = async () => {
+    setWalletError(null);
+    setWalletStatus(null);
+    setFundingGas(true);
+    try {
+      const res = await requestDevnetGas();
+      if (res.ok) {
+        setWalletStatus(res.message);
+      } else {
+        setWalletError(res.message);
+      }
+    } finally {
+      setFundingGas(false);
     }
   };
 
@@ -317,6 +342,56 @@ export default function AppSettingsPage() {
                         <ExternalLink className="h-3.5 w-3.5" />
                       </a>
                     </div>
+                  </div>
+                </div>
+
+                {/* Live SOL Gas Balance Row */}
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[#E6EAE7] bg-white px-4 py-3">
+                  <div>
+                    <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#64786C]">
+                      Network Fee Balance ({SOLANA_NETWORK})
+                    </div>
+                    <div className="mt-0.5 flex items-center gap-2">
+                      <strong className="font-mono text-[16px] font-semibold tabular-nums text-[#0D3B22]">
+                        {solBalance !== null ? `${solBalance.toFixed(4)} SOL` : 'Checking...'}
+                      </strong>
+                      {solBalance !== null && (
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                            hasEnoughGas
+                              ? 'bg-[#EAF8EE] text-[#15803D]'
+                              : 'bg-[#FDF6E7] text-[#9A6712]'
+                          }`}
+                        >
+                          {!hasEnoughGas && <AlertTriangle className="h-3 w-3" />}
+                          {hasEnoughGas ? 'Ready to sign' : 'Low gas (need 0.005 SOL)'}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={solBalanceLoading}
+                      onClick={() => void refreshSolBalance()}
+                      aria-label="Refresh SOL balance"
+                      className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-[#E6EAE7] bg-[#F8F9F8] text-[#556B5E] transition-colors hover:border-[#16A34A] hover:text-[#0D3B22]"
+                    >
+                      <RefreshCw className={`h-3.5 w-3.5 ${solBalanceLoading ? 'animate-spin' : ''}`} />
+                    </button>
+                    {SOLANA_NETWORK === 'devnet' && !hasEnoughGas && (
+                      <ScryButton
+                        type="button"
+                        variant="soft"
+                        size="sm"
+                        onClick={() => void handleGetDevnetGas()}
+                        className="!min-h-[36px]"
+                      >
+                        <Coins className="h-3.5 w-3.5" />
+                        <span>{fundingGas ? 'Funding...' : 'Get Free Devnet SOL'}</span>
+                      </ScryButton>
+                    )}
                   </div>
                 </div>
 
