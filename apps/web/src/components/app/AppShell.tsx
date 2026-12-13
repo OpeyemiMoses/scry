@@ -12,9 +12,8 @@ import {
   Building2,
   ChevronLeft,
   ChevronRight,
-  Code2,
-  Compass,
   Coins,
+  Compass,
   FileText,
   FlaskConical,
   LayoutDashboard,
@@ -24,7 +23,6 @@ import {
   Plus,
   Search,
   Settings,
-  Shield,
   ShieldCheck,
   Star,
   Target,
@@ -36,7 +34,7 @@ import {
 import { ScryLogo } from '@scry/ui';
 import { useScryAuth } from '@/components/providers/ScryProviders';
 import { ScryButton } from '@/components/ScryButton';
-import { shortHash, SOLANA_NETWORK } from '@/lib/api';
+import { shortHash } from '@/lib/api';
 
 interface NavGroup {
   label: string;
@@ -49,10 +47,10 @@ interface NavGroup {
 
 const APP_NAV_GROUPS: NavGroup[] = [
   {
-    label: 'Command Center',
+    label: 'Workspace',
     items: [
       { label: 'Dashboard', href: '/app', icon: LayoutDashboard },
-      { label: 'Research Workspace', href: '/app/research', icon: FlaskConical },
+      { label: 'Research', href: '/app/research', icon: FlaskConical },
       { label: 'Analyst Council', href: '/app/council', icon: Users },
       { label: 'My Dossiers', href: '/app/dossiers', icon: FileText },
       { label: 'Forecasts', href: '/app/forecasts', icon: Target },
@@ -64,18 +62,17 @@ const APP_NAV_GROUPS: NavGroup[] = [
       { label: 'Markets', href: '/markets', icon: LineChart },
       { label: 'Discover', href: '/discover', icon: Compass },
       { label: 'Watchlists', href: '/app/watchlists', icon: Star },
-      { label: 'Monitoring & Alerts', href: '/app/monitoring', icon: Activity },
+      { label: 'Alerts', href: '/app/monitoring', icon: Activity },
       { label: 'Bookmarks', href: '/app/bookmarks', icon: Bookmark },
       { label: 'Following', href: '/app/following', icon: UserCheck },
     ],
   },
   {
-    label: 'Credibility & Platform',
+    label: 'Profile & Network',
     items: [
-      { label: 'My Reputation', href: '/app/reputation', icon: Award },
-      { label: 'My AI Analysts', href: '/app/analysts', icon: BookOpen },
-      { label: 'Economy & Bounties', href: '/app/economy', icon: Coins },
-      { label: 'Developer APIs', href: '/app/developer', icon: Code2 },
+      { label: 'Track Record', href: '/app/reputation', icon: Award },
+      { label: 'My Analysts', href: '/app/analysts', icon: BookOpen },
+      { label: 'Bounties & Plans', href: '/app/economy', icon: Coins },
       { label: 'Organization', href: '/app/organization', icon: Building2 },
       { label: 'Notifications', href: '/app/notifications', icon: Bell },
       { label: 'Settings', href: '/app/settings', icon: Settings },
@@ -115,38 +112,38 @@ export function AppShell({
     (walletAddress ? shortHash(walletAddress, 4, 4) : null);
 
   return (
-    <div className="min-h-screen bg-[#F5F9F5] text-[#16281E]">
-      {/* Clean Top Application Bar */}
-      <header className="sticky top-0 z-30 border-b border-[#D6E4DA] bg-white/95 backdrop-blur-md">
+    <div className="min-h-screen bg-[#FAFAFA] text-[#122119]">
+      {/* Clean Pure-White Top Application Bar */}
+      <header className="sticky top-0 z-30 border-b border-[#ECEFEF] bg-white/95 backdrop-blur-md">
         <div className="flex h-[68px] items-center justify-between gap-4 px-4 sm:px-6">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3.5">
             <button
               type="button"
               onClick={() => setMobileOpen((v) => !v)}
               aria-label="Toggle navigation"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-[#0D3B22] hover:bg-[#F5F9F5] lg:hidden"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-[#0D3B22] hover:bg-[#F5F6F5] lg:hidden"
             >
               {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
             <Link href="/" className="inline-flex items-center">
               <ScryLogo variant="lockup" theme="light" height={28} />
             </Link>
-            <span className="hidden items-center gap-1.5 rounded-lg bg-[#EAF8EE] px-2.5 py-1 font-mono text-[11px] font-semibold text-[#15803D] sm:inline-flex">
+            <span className="hidden items-center gap-1.5 rounded-full bg-[#F3F8F4] px-3 py-1 text-[11.5px] font-medium text-[#15803D] sm:inline-flex">
               <span className="h-1.5 w-1.5 rounded-full bg-[#4CD63C]" />
-              Solana {SOLANA_NETWORK}
+              Live Network
             </span>
           </div>
 
-          {/* Quick Asset / Dossier Search */}
+          {/* Quick Asset Search */}
           <form onSubmit={handleSearch} className="hidden max-w-[420px] flex-1 md:block">
             <div className="relative">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7B9285]" />
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7B8F83]" />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search CoinGecko assets, symbols, or contracts..."
-                className="h-10 w-full rounded-[14px] border border-[#D6E4DA] bg-[#F5F9F5] pl-10 pr-4 text-[13px] text-[#16281E] placeholder:text-[#7B9285] transition-colors focus:border-[#16A34A] focus:bg-white focus:outline-none"
+                placeholder="Search assets, tokens, or market symbols..."
+                className="h-10 w-full rounded-[14px] border border-[#E6EAE7] bg-[#F8F9F8] pl-10 pr-4 text-[13px] text-[#122119] placeholder:text-[#7B8F83] transition-all focus:border-[#16A34A] focus:bg-white focus:outline-none"
               />
             </div>
           </form>
@@ -167,7 +164,7 @@ export function AppShell({
               <div className="flex items-center gap-2">
                 <Link
                   href="/app/settings"
-                  className="inline-flex h-10 items-center gap-2 rounded-[14px] border border-[#D6E4DA] bg-white px-3 text-[12.5px] font-semibold text-[#0D3B22] transition-colors hover:border-[#16A34A]"
+                  className="inline-flex h-10 items-center gap-2 rounded-[14px] border border-[#E6EAE7] bg-white px-3 text-[12.5px] font-semibold text-[#0D3B22] transition-colors hover:border-[#16A34A]"
                 >
                   <ShieldCheck className="h-4 w-4 text-[#16A34A]" />
                   <span className="max-w-[120px] truncate">{displayIdentity}</span>
@@ -186,7 +183,7 @@ export function AppShell({
               <button
                 type="button"
                 onClick={() => openAuthModal('wallet')}
-                className="inline-flex h-10 items-center gap-2 rounded-[14px] border border-[#D6E4DA] bg-white px-3.5 text-[13px] font-semibold text-[#0D3B22] transition-colors hover:border-[#16A34A] hover:bg-[#F5F9F5]"
+                className="inline-flex h-10 items-center gap-2 rounded-[14px] border border-[#E6EAE7] bg-white px-3.5 text-[13px] font-semibold text-[#0D3B22] transition-colors hover:border-[#16A34A] hover:bg-[#F8F9F8]"
               >
                 <Wallet className="h-4 w-4 text-[#16A34A]" />
                 <span>Connect</span>
@@ -197,23 +194,23 @@ export function AppShell({
       </header>
 
       <div className="flex min-h-[calc(100vh-68px)]">
-        {/* Restrained Collapsible Desktop Sidebar */}
+        {/* Clean Pure-White Collapsible Sidebar */}
         <aside
-          className={`hidden shrink-0 flex-col border-r border-[#D6E4DA] bg-white transition-all duration-200 lg:flex ${
+          className={`hidden shrink-0 flex-col border-r border-[#ECEFEF] bg-white transition-all duration-300 ease-out lg:flex ${
             collapsed ? 'w-[74px]' : 'w-[244px]'
           }`}
         >
           <div className="flex items-center justify-between px-3.5 pt-3.5">
             {!collapsed && (
-              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#7B9285]">
-                Workspace
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#7B8F83]">
+                Navigation
               </span>
             )}
             <button
               type="button"
               onClick={() => setCollapsed((v) => !v)}
               aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              className="ml-auto inline-flex h-7 w-7 items-center justify-center rounded-lg text-[#5A7063] hover:bg-[#F5F9F5] hover:text-[#0D3B22]"
+              className="ml-auto inline-flex h-7 w-7 items-center justify-center rounded-lg text-[#5A7063] hover:bg-[#F5F6F5] hover:text-[#0D3B22]"
             >
               {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
             </button>
@@ -223,7 +220,7 @@ export function AppShell({
             {APP_NAV_GROUPS.map((group) => (
               <div key={group.label}>
                 {!collapsed && (
-                  <div className="mb-1.5 px-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.11em] text-[#7B9285]">
+                  <div className="mb-1.5 px-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.11em] text-[#7B8F83]">
                     {group.label}
                   </div>
                 )}
@@ -239,10 +236,10 @@ export function AppShell({
                         <Link
                           href={item.href}
                           title={collapsed ? item.label : undefined}
-                          className={`flex items-center gap-3 rounded-[12px] px-2.5 py-2 text-[13.5px] font-medium transition-colors ${
+                          className={`flex items-center gap-3 rounded-[12px] px-2.5 py-2 text-[13.5px] font-medium transition-all duration-200 ${
                             active
                               ? 'bg-[#EAF8EE] font-semibold text-[#0D3B22]'
-                              : 'text-[#4A6456] hover:bg-[#F5F9F5] hover:text-[#0D3B22]'
+                              : 'text-[#4A6355] hover:bg-[#F7F8F7] hover:text-[#0D3B22]'
                           }`}
                         >
                           <Icon
@@ -258,22 +255,6 @@ export function AppShell({
                 </ul>
               </div>
             ))}
-
-            {/* Admin Link */}
-            <div className="border-t border-[#E6EFE9] pt-3">
-              <Link
-                href="/admin"
-                title={collapsed ? 'Admin Console' : undefined}
-                className={`flex items-center gap-3 rounded-[12px] px-2.5 py-2 text-[13px] font-medium transition-colors ${
-                  pathname.startsWith('/admin')
-                    ? 'bg-[#0D3B22] text-white'
-                    : 'text-[#5A7063] hover:bg-[#F5F9F5] hover:text-[#0D3B22]'
-                }`}
-              >
-                <Shield className="h-4 w-4 shrink-0" />
-                {!collapsed && <span>Admin Console</span>}
-              </Link>
-            </div>
           </nav>
         </aside>
 
@@ -281,13 +262,13 @@ export function AppShell({
         {mobileOpen && (
           <div className="fixed inset-0 top-[68px] z-40 bg-[#092416]/40 lg:hidden" onClick={() => setMobileOpen(false)}>
             <nav
-              className="h-full w-[264px] overflow-y-auto border-r border-[#D6E4DA] bg-white p-4"
+              className="h-full w-[264px] overflow-y-auto border-r border-[#ECEFEF] bg-white p-4"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="space-y-5">
                 {APP_NAV_GROUPS.map((group) => (
                   <div key={group.label}>
-                    <div className="mb-1.5 px-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.11em] text-[#7B9285]">
+                    <div className="mb-1.5 px-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.11em] text-[#7B8F83]">
                       {group.label}
                     </div>
                     <ul className="space-y-1">
@@ -300,7 +281,7 @@ export function AppShell({
                               href={item.href}
                               onClick={() => setMobileOpen(false)}
                               className={`flex items-center gap-3 rounded-[12px] px-3 py-2 text-[13.5px] font-medium ${
-                                active ? 'bg-[#EAF8EE] font-semibold text-[#0D3B22]' : 'text-[#4A6456]'
+                                active ? 'bg-[#EAF8EE] font-semibold text-[#0D3B22]' : 'text-[#4A6355]'
                               }`}
                             >
                               <Icon className="h-4 w-4 text-[#16A34A]" />
@@ -321,7 +302,7 @@ export function AppShell({
         <main className="min-w-0 flex-1 px-4 py-6 sm:px-7 lg:px-9 lg:py-8">
           <div className="mx-auto max-w-[1220px] space-y-6">
             {(title || action) && (
-              <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#DCE9E0] pb-5">
+              <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#ECEFEF] pb-5">
                 <div>
                   {title && (
                     <h1 className="text-[24px] font-semibold tracking-[-0.025em] text-[#0D3B22] sm:text-[28px]">
@@ -329,10 +310,10 @@ export function AppShell({
                     </h1>
                   )}
                   {subtitle && (
-                    <p className="mt-1 text-[14px] text-[#5A7063]">{subtitle}</p>
+                    <p className="mt-1 text-[14px] text-[#556B5E]">{subtitle}</p>
                   )}
                 </div>
-                {action && <div className="flex flex-wrap items-center gap-3">{action}</div>}
+                {action && <div className="flex flex-wrap items-center gap-4">{action}</div>}
               </div>
             )}
             {children}

@@ -7,6 +7,7 @@ import { SiteFooter } from '@/components/SiteFooter';
 import { StatePanel } from '@/components/app/StatePanel';
 import { ScryButton } from '@/components/ScryButton';
 import { ScryCard } from '@/components/ScryCard';
+import { SkeletonCard } from '@/components/ScrySkeleton';
 import { clientApiFetch } from '@/lib/client-api';
 import type { LiveAnalyst } from '@/lib/api';
 
@@ -41,11 +42,11 @@ export default function AnalystProfilePage({
   }, [id]);
 
   return (
-    <div className="min-h-screen bg-[#F5F9F5] text-[#16281E]">
+    <div className="min-h-screen bg-white text-[#122119]">
       <SiteNav />
       <main className="scry-container py-10 space-y-6">
         {loading ? (
-          <StatePanel mascotState="goggles" title="Loading analyst profile..." description="Fetching prompt versions and historical Brier calibration metrics." />
+          <SkeletonCard lines={4} />
         ) : !analyst ? (
           <StatePanel
             mascotState="caution"

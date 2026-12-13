@@ -7,6 +7,7 @@ import { AppShell } from '@/components/app/AppShell';
 import { StatePanel } from '@/components/app/StatePanel';
 import { ScryButton } from '@/components/ScryButton';
 import { ScryCard } from '@/components/ScryCard';
+import { SkeletonMarketGrid } from '@/components/ScrySkeleton';
 import { clientApiFetch } from '@/lib/client-api';
 import type { LiveAnalyst } from '@/lib/api';
 
@@ -33,7 +34,7 @@ export default function AppCouncilPage() {
       }
     >
       {loading ? (
-        <StatePanel mascotState="walk" title="Loading specialist council..." description="Fetching active specialist roles and prompt versions." />
+        <SkeletonMarketGrid count={6} />
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {analysts.map((a) => (

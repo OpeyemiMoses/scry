@@ -181,8 +181,8 @@ export default function ResearchExecutionPage({
 
   return (
     <AppShell
-      title="Research Execution & Review"
-      subtitle={`Run ID ${shortHash(id, 10, 6)} · Live independent Analyst Council stream`}
+      title="Research Progress & Review"
+      subtitle="Live independent Analyst Council review and verification"
       action={
         run?.dossierId && (
           <ScryButton href={`/dossiers/${run.dossierId}`} variant="secondary" size="sm">
@@ -193,7 +193,7 @@ export default function ResearchExecutionPage({
       }
     >
       {/* Live Execution Status Banner */}
-      <ScryCard hoverable={false} className="bg-gradient-to-br from-[#EFF8F0] to-white">
+      <ScryCard hoverable={false} className="bg-white">
         <div className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
           <div className="flex items-center gap-4">
             <ScryMascot
@@ -241,7 +241,7 @@ export default function ResearchExecutionPage({
                 className="rounded-[14px]"
               >
                 <ShieldCheck className="h-4 w-4" />
-                <span>{publishing ? 'Committing to Solana...' : 'Publish & Commit on Devnet'}</span>
+                <span>{publishing ? 'Publishing Record...' : 'Publish & Verify Record'}</span>
               </ScryButton>
             </div>
           )}
@@ -353,7 +353,7 @@ export default function ResearchExecutionPage({
             ) : (
               <li className="flex items-center gap-2 text-[13px] text-[#5A7063]">
                 <Clock className="h-4 w-4 text-[#16A34A]" />
-                <span>Listening for live research orchestration events...</span>
+                <span>Listening for live research progress updates...</span>
               </li>
             )}
           </ol>

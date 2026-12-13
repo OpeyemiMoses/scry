@@ -394,8 +394,8 @@ export function ScryProviders({ children }: { children: ReactNode }) {
                 <h2 className="text-[18px] font-semibold tracking-[-0.02em] text-[#0D3B22]">
                   Sign in to Scry
                 </h2>
-                <p className="text-[12px] text-[#5A7063]">
-                  Solana {SOLANA_NETWORK} wallet signature or researcher account
+                <p className="text-[12px] text-[#556B5E]">
+                  Connect with your Solana wallet or researcher account
                 </p>
               </div>
             </div>
@@ -432,7 +432,7 @@ export function ScryProviders({ children }: { children: ReactNode }) {
                 <div className="flex items-center gap-3 rounded-[16px] border border-[#D6E4DA] bg-[#F5F9F5] p-3.5">
                   <ScryMascot state="wink" goggles size={56} showGroundTrack={false} />
                   <div className="text-[12px] leading-relaxed text-[#4A6456]">
-                    Your wallet signs a one-time authentication nonce. Scry never requests private keys or seed phrases.
+                    Sign a one-time message to verify ownership. Scry never asks for private keys or recovery phrases.
                   </div>
                 </div>
 

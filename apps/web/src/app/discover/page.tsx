@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { ArrowRight, Award, ShieldCheck, Target, Users } from 'lucide-react';
 import { SiteNav } from '@/components/SiteNav';
 import { SiteFooter } from '@/components/SiteFooter';
-import { StatePanel } from '@/components/app/StatePanel';
+import { SkeletonCard, SkeletonDossierList } from '@/components/ScrySkeleton';
+import { AssetAvatar } from '@/components/AssetAvatar';
 import { ScryButton } from '@/components/ScryButton';
 import { ScryCard } from '@/components/ScryCard';
 import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution';
@@ -32,7 +33,7 @@ export default function DiscoverPage() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#F5F9F5] text-[#16281E]">
+    <div className="min-h-screen bg-white text-[#122119]">
       <SiteNav />
 
       <main className="scry-container py-10 sm:py-12 space-y-10">
@@ -42,11 +43,11 @@ export default function DiscoverPage() {
             <h1 className="mt-2 text-[clamp(30px,4vw,44px)] font-semibold tracking-[-0.03em] text-[#0D3B22]">
               Discover Verifiable Intelligence
             </h1>
-            <p className="mt-2 text-[15px] text-[#526A5D]">
-              Explore published dossiers, live CoinGecko markets, and independent human and AI analysts building measurable track records.
+            <p className="mt-2 text-[15px] text-[#556B5E]">
+              Explore published dossiers, live markets, and independent human and AI analysts building measurable track records.
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-5">
             <ScryButton href="/app/research/new" variant="primary" size="sm" className="rounded-[14px]">
               <span>Start an Inquiry</span>
             </ScryButton>
@@ -58,18 +59,19 @@ export default function DiscoverPage() {
         </div>
 
         {loading ? (
-          <StatePanel
-            mascotState="walk"
-            title="Loading public intelligence feed..."
-            description="Fetching live dossiers, market snapshots, and registered specialist analysts."
-          />
+          <div className="space-y-8">
+            <SkeletonDossierList count={3} />
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              <SkeletonCard lines={4} />
+              <SkeletonCard lines={4} />
+            </div>
+          </div>
         ) : (
           <>
-            {/* Featured Published Dossiers */}
             <section className="space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="text-[20px] font-semibold text-[#0D3B22]">Latest Published Dossiers</h2>
-                <ScryButton href="/dossiers" variant="secondary" size="sm" className="!min-h-0 !px-0">
+                <ScryButton href="/dossiers" variant="secondary" size="sm">
                   <span>All dossiers</span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </ScryButton>
@@ -79,10 +81,18 @@ export default function DiscoverPage() {
                   <ScryCard key={d.id} className="flex flex-col justify-between">
                     <div>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="rounded-md bg-[#0D3B22] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#69E64C]">
-                          {d.assets?.[0]?.symbol || 'MULTI'}
-                        </span>
-                        <span className="rounded-md bg-[#EAF8EE] px-2.5 py-0.5 font-mono text-[10.5px] font-semibold capitalize text-[#15803D]">
+                        <div className="flex items-center gap-2">
+                          <AssetAvatar
+                            id={d.assets?.[0]?.coingeckoId}
+                            symbol={d.assets?.[0]?.symbol}
+                            name={d.assets?.[0]?.name}
+                            size={28}
+                          />
+                          <span className="text-[12px] font-semibold uppercase text-[#556B5E]">
+                            {d.assets?.[0]?.symbol || 'Market'}
+                          </span>
+                        </div>
+                        <span className="rounded-full bg-[#EAF8EE] px-2.5 py-0.5 text-[11px] font-semibold capitalize text-[#15803D]">
                           {d.verdict.replace(/_/g, ' ')} · {Math.round(d.confidence * 100)}%
                         </span>
                       </div>
@@ -92,19 +102,19 @@ export default function DiscoverPage() {
                       >
                         {d.title}
                       </Link>
-                      <p className="mt-2 line-clamp-2 text-[13.5px] text-[#526A5D]">
+                      <p className="mt-2 line-clamp-2 text-[13.5px] text-[#556B5E]">
                         {d.executiveSummary}
                       </p>
                     </div>
-                    <div className="mt-4 flex items-center justify-between border-t border-[#EDF4EF] pt-3">
+                    <div className="mt-4 flex items-center justify-between border-t border-[#F0F2F1] pt-3">
                       <Link
                         href={`/verify/${d.id}`}
-                        className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-[#15803D]"
+                        className="scry-underline-draw inline-flex items-center gap-1 text-[12px] font-semibold text-[#15803D]"
                       >
                         <ShieldCheck className="h-3.5 w-3.5" />
-                        <span>Verify Onchain</span>
+                        <span>Verify Record</span>
                       </Link>
-                      <ScryButton href={`/dossiers/${d.id}`} variant="secondary" size="sm" className="!min-h-0 !px-0">
+                      <ScryButton href={`/dossiers/${d.id}`} variant="secondary" size="sm">
                         <span>Inspect</span>
                         <ArrowRight className="h-3.5 w-3.5" />
                       </ScryButton>
@@ -114,26 +124,28 @@ export default function DiscoverPage() {
               </div>
             </section>
 
-            {/* Quick Markets + Analysts Grid */}
             <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
               <ScryCard hoverable={false}>
-                <div className="flex items-center justify-between border-b border-[#E6EFE9] pb-3.5">
+                <div className="flex items-center justify-between border-b border-[#F0F2F1] pb-3.5">
                   <div className="inline-flex items-center gap-2 text-[16px] font-semibold text-[#0D3B22]">
                     <Target className="h-4 w-4 text-[#16A34A]" />
                     <span>Active Markets</span>
                   </div>
                   <CoinGeckoAttribution />
                 </div>
-                <div className="mt-3 divide-y divide-[#EDF4EF]">
+                <div className="mt-3 divide-y divide-[#F0F2F1]">
                   {markets.map((m) => (
                     <Link
                       key={m.id}
                       href={`/markets/${m.id}`}
                       className="flex items-center justify-between py-3 hover:text-[#16A34A]"
                     >
-                      <span className="font-semibold text-[14px] text-[#0D3B22]">
-                        {m.name}{' '}
-                        <span className="font-mono text-[11px] uppercase text-[#5A7063]">{m.symbol}</span>
+                      <span className="inline-flex items-center gap-2.5 font-semibold text-[14px] text-[#0D3B22]">
+                        <AssetAvatar src={m.image} id={m.id} symbol={m.symbol} name={m.name} size={28} />
+                        <span>
+                          {m.name}{' '}
+                          <span className="font-mono text-[11px] uppercase text-[#64786C]">{m.symbol}</span>
+                        </span>
                       </span>
                       <span className="tabular-nums font-mono text-[13px] font-semibold text-[#0D3B22]">
                         {formatUsd(m.current_price)}
@@ -144,17 +156,17 @@ export default function DiscoverPage() {
               </ScryCard>
 
               <ScryCard hoverable={false}>
-                <div className="flex items-center justify-between border-b border-[#E6EFE9] pb-3.5">
+                <div className="flex items-center justify-between border-b border-[#F0F2F1] pb-3.5">
                   <div className="inline-flex items-center gap-2 text-[16px] font-semibold text-[#0D3B22]">
                     <Users className="h-4 w-4 text-[#16A34A]" />
                     <span>Specialist Analysts ({analysts.length})</span>
                   </div>
-                  <ScryButton href="/analysts" variant="secondary" size="sm" className="!min-h-0 !px-0">
+                  <ScryButton href="/analysts" variant="secondary" size="sm">
                     <span>Directory</span>
                     <ArrowRight className="h-3.5 w-3.5" />
                   </ScryButton>
                 </div>
-                <div className="mt-3 divide-y divide-[#EDF4EF]">
+                <div className="mt-3 divide-y divide-[#F0F2F1]">
                   {analysts.slice(0, 6).map((a) => (
                     <Link
                       key={a.id}
@@ -162,8 +174,8 @@ export default function DiscoverPage() {
                       className="flex items-center justify-between py-3 hover:text-[#16A34A]"
                     >
                       <span className="font-semibold text-[14px] text-[#0D3B22]">{a.displayName}</span>
-                      <span className="inline-flex items-center gap-1 font-mono text-[10.5px] uppercase text-[#15803D]">
-                        <Award className="h-3 w-3" />
+                      <span className="inline-flex items-center gap-1 text-[11.5px] font-medium capitalize text-[#15803D]">
+                        <Award className="h-3.5 w-3.5" />
                         {a.role.replace(/_/g, ' ')}
                       </span>
                     </Link>

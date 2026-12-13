@@ -8,30 +8,37 @@ export function CoinGeckoAttribution({
   className?: string;
 }) {
   const textClass =
-    variant === 'dark' ? 'text-[#9EC4AE] hover:text-white' : 'text-[#5A7063] hover:text-[#0D3B22]';
-  const dotClass = variant === 'dark' ? 'bg-[#4CD63C]' : 'bg-[#16A34A]';
+    variant === 'dark'
+      ? 'text-[#CBE6D4] hover:text-white'
+      : 'text-[#556B5E] hover:text-[#0D3B22]';
 
   return (
-    <div className={`inline-flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-medium ${className}`}>
-      <span className={`inline-block h-1.5 w-1.5 rounded-full ${dotClass}`} aria-hidden="true" />
+    <div className={`inline-flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] font-medium ${className}`}>
       <a
-        href="https://www.coingecko.com/en/api"
+        href="https://www.coingecko.com"
         target="_blank"
         rel="noopener noreferrer"
-        className={`underline decoration-current/30 underline-offset-2 transition-colors ${textClass}`}
+        className={`inline-flex items-center gap-2 transition-colors ${textClass}`}
       >
-        Powered by CoinGecko
+        <img
+          src="/brands/coingecko-mark.svg"
+          alt="CoinGecko logo"
+          width={18}
+          height={18}
+          className="h-[18px] w-[18px] shrink-0 rounded-full"
+        />
+        <span>Powered by CoinGecko</span>
       </a>
       {showGeckoTerminal && (
         <>
-          <span className={variant === 'dark' ? 'text-[#4D735D]' : 'text-[#A8BDB0]'}>/</span>
+          <span className={variant === 'dark' ? 'text-white/30' : 'text-[#C5CFC9]'}>/</span>
           <a
             href="https://www.geckoterminal.com"
             target="_blank"
             rel="noopener noreferrer"
-            className={`underline decoration-current/30 underline-offset-2 transition-colors ${textClass}`}
+            className={`transition-colors ${textClass}`}
           >
-            On-chain data by GeckoTerminal
+            GeckoTerminal
           </a>
         </>
       )}

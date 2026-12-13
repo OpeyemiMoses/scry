@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowRight, Check, FlaskConical, Lock, Users, Wallet } from 'lucide-react';
 import { ScryMascot } from '@scry/ui';
 import { AppShell } from '@/components/app/AppShell';
+import { AssetAvatar } from '@/components/AssetAvatar';
 import { ScryButton } from '@/components/ScryButton';
 import { ScryCard } from '@/components/ScryCard';
 import { useScryAuth } from '@/components/providers/ScryProviders';
@@ -250,13 +251,16 @@ function NewResearchInner() {
                       key={a.id}
                       type="button"
                       onClick={() => setPrimaryAssetId(a.id)}
-                      className={`flex items-center justify-between rounded-[14px] border px-3.5 py-3 text-left transition-colors ${
+                      className={`flex items-center justify-between rounded-[14px] border px-3.5 py-3 text-left transition-all ${
                         primaryAssetId === a.id
                           ? 'border-[#16A34A] bg-[#EAF8EE] text-[#0D3B22]'
-                          : 'border-[#D6E4DA] bg-white text-[#4A6456] hover:border-[#9ED4AE]'
+                          : 'border-[#E6EAE7] bg-white text-[#4A6355] hover:border-[#B9DFC4]'
                       }`}
                     >
-                      <span className="font-semibold text-[13.5px]">{a.name}</span>
+                      <span className="inline-flex items-center gap-2.5">
+                        <AssetAvatar id={a.id} symbol={a.symbol} name={a.name} size={24} />
+                        <span className="font-semibold text-[13.5px]">{a.name}</span>
+                      </span>
                       <span className="font-mono text-[11px] font-semibold text-[#15803D]">{a.symbol}</span>
                     </button>
                   ))}
@@ -383,8 +387,8 @@ function NewResearchInner() {
                   }`}
                 >
                   <div className="text-[13px] font-semibold text-[#0D3B22]">Public Dossier</div>
-                  <div className="mt-0.5 text-[11.5px] text-[#5A7063]">
-                    Eligible for public Solana Devnet commitment & reputation scoring.
+                  <div className="mt-0.5 text-[11.5px] text-[#556B5E]">
+                    Eligible for public verification and track-record scoring.
                   </div>
                 </button>
                 <button
@@ -441,16 +445,16 @@ function NewResearchInner() {
         </ScryCard>
 
         {/* Right Live Summary Sidebar */}
-        <ScryCard hoverable={false} className="flex flex-col justify-between bg-[#F8FCF9]">
+        <ScryCard hoverable={false} className="flex flex-col justify-between bg-[#FAFAFA]">
           <div className="space-y-4">
             <div className="flex items-center gap-3">
               <ScryMascot state="goggles" goggles size={78} showGroundTrack={false} />
               <div>
-                <div className="font-mono text-[10px] uppercase tracking-[0.11em] text-[#15803D]">
-                  Execution Blueprint
+                <div className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[#15803D]">
+                  Research Blueprint
                 </div>
                 <div className="text-[16px] font-semibold text-[#0D3B22]">
-                  Live CoinGecko + Groq Council
+                  Live Market + Specialist Council
                 </div>
               </div>
             </div>
@@ -482,8 +486,8 @@ function NewResearchInner() {
             </dl>
           </div>
 
-          <div className="mt-6 rounded-[14px] border border-[#D6E4DA] bg-white p-3.5 text-[12px] leading-relaxed text-[#5A7063]">
-            Your canonical CoinGecko evidence snapshot is hashed with SHA-256 and stored in S3 before any AI specialist runs. Nothing is fabricated.
+          <div className="mt-6 rounded-[14px] border border-[#E6EAE7] bg-white p-3.5 text-[12px] leading-relaxed text-[#556B5E]">
+            Your live market evidence snapshot is preserved before any specialist begins analysis so every conclusion remains auditable.
           </div>
         </ScryCard>
       </div>

@@ -13,43 +13,43 @@ const LINEUP: Array<{
   {
     state: 'walk',
     goggles: true,
-    label: 'Live Explorer',
-    caption: 'Onboarding & market discovery',
+    label: 'Explorer',
+    caption: 'Live market discovery',
     href: '/markets',
   },
   {
     state: 'goggles',
     goggles: true,
-    label: 'Evidence Scanner',
-    caption: 'CoinGecko & DEX inspection',
+    label: 'Investigator',
+    caption: 'Deep evidence checks',
     href: '/discover',
   },
   {
     state: 'thinking',
     goggles: false,
-    label: 'Council Analyst',
-    caption: 'Streaming specialist debate',
+    label: 'Analyst',
+    caption: 'Weighing arguments',
     href: '/app/research/new',
   },
   {
     state: 'verified',
     goggles: true,
-    label: 'Onchain Verifier',
-    caption: 'Solana Devnet SHA-256 match',
+    label: 'Verifier',
+    caption: 'Record confirmed',
     href: '/verify/b9f991ed-1f3f-4b2c-88ea-14371ad55308',
   },
   {
     state: 'excited',
     goggles: false,
-    label: 'Outcome Resolved',
-    caption: 'Verified forecast calibration',
+    label: 'Outcome Ready',
+    caption: 'Forecast resolved',
     href: '/forecasts',
   },
   {
     state: 'wink',
     goggles: true,
-    label: 'Research Guide',
-    caption: 'Saved dossiers & alerts',
+    label: 'Guide',
+    caption: 'Personal watchlists',
     href: '/app',
   },
 ];
@@ -61,7 +61,7 @@ export function MascotLineup() {
         <Link
           key={item.label}
           href={item.href}
-          className="group flex flex-col items-center rounded-[20px] border border-[#D6E4DA] bg-white px-3 py-5 text-center transition-all duration-200 hover:-translate-y-1.5 hover:border-[#9ED4AE] hover:shadow-[0_14px_32px_rgba(13,59,34,0.07)]"
+          className="group flex flex-col items-center rounded-[20px] border border-[#E6EAE7] bg-white px-3 py-5 text-center transition-all duration-300 ease-out hover:-translate-y-1.5 hover:border-[#B9DFC4] hover:shadow-[0_18px_36px_rgba(13,59,34,0.07)]"
         >
           <div className="flex h-[126px] w-full items-center justify-center">
             <ScryMascot
@@ -73,8 +73,8 @@ export function MascotLineup() {
               className="transition-transform duration-300 group-hover:-translate-y-1"
             />
           </div>
-          <span className="mt-2 text-[13px] font-semibold text-[#0D3B22]">{item.label}</span>
-          <span className="mt-0.5 text-[11px] leading-snug text-[#5A7063]">{item.caption}</span>
+          <span className="mt-2 text-[13.5px] font-semibold text-[#0D3B22]">{item.label}</span>
+          <span className="mt-0.5 text-[11.5px] leading-snug text-[#64786C]">{item.caption}</span>
         </Link>
       ))}
     </div>

@@ -7,6 +7,8 @@ import { SiteNav } from '@/components/SiteNav';
 import { SiteFooter } from '@/components/SiteFooter';
 import { MarketChart } from '@/components/app/MarketChart';
 import { StatePanel } from '@/components/app/StatePanel';
+import { SkeletonCard, SkeletonChart } from '@/components/ScrySkeleton';
+import { AssetAvatar } from '@/components/AssetAvatar';
 import { ScryButton } from '@/components/ScryButton';
 import { ScryCard } from '@/components/ScryCard';
 import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution';
@@ -17,9 +19,8 @@ interface CoinDetailPayload {
   id: string;
   symbol: string;
   name: string;
+  image?: { large?: string; small?: string; thumb?: string };
   market_cap_rank?: number | null;
-  categories?: string[];
-  description?: { en?: string };
   market_data?: {
     current_price?: { usd?: number };
     market_cap?: { usd?: number };
@@ -28,9 +29,6 @@ interface CoinDetailPayload {
     high_24h?: { usd?: number };
     low_24h?: { usd?: number };
     price_change_percentage_24h?: number;
-    price_change_percentage_7d?: number;
-    circulating_supply?: number;
-    total_supply?: number | null;
   };
 }
 
@@ -55,7 +53,7 @@ export default function AssetIntelligencePage({
       if (dRes.ok && dRes.data) {
         setDetail(dRes.data);
       } else {
-        setError(dRes.error?.message || 'Unable to load asset from CoinGecko API.');
+        setError(dRes.error?.message || 'Unable to load asset market data.');
       }
       if (rRes.ok && Array.isArray(rRes.data)) setRelated(rRes.data);
       setLoading(false);
@@ -70,21 +68,26 @@ export default function AssetIntelligencePage({
   const positive = pct24 !== null && pct24 >= 0;
 
   return (
-    <div className="min-h-screen bg-[#F5F9F5] text-[#16281E]">
+    <div className="min-h-screen bg-white text-[#122119]">
       <SiteNav />
 
       <main className="scry-container py-10 space-y-6">
         {loading ? (
-          <StatePanel
-            mascotState="goggles"
-            title={`Loading ${asset.toUpperCase()} intelligence...`}
-            description="Retrieving live CoinGecko market metrics, supply data, and related Scry dossiers."
-          />
+          <div className="space-y-6">
+            <SkeletonCard lines={3} />
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              <SkeletonCard lines={1} />
+              <SkeletonCard lines={1} />
+              <SkeletonCard lines={1} />
+              <SkeletonCard lines={1} />
+            </div>
+            <SkeletonChart />
+          </div>
         ) : error || !detail ? (
           <StatePanel
             mascotState="caution"
             title="Asset data unavailable"
-            description={error || 'CoinGecko returned no matching market record for this identifier.'}
+            description={error || 'No matching market record was found for this asset.'}
             action={
               <ScryButton href="/markets" variant="primary" size="sm">
                 <span>Back to Markets</span>
@@ -93,20 +96,23 @@ export default function AssetIntelligencePage({
           />
         ) : (
           <>
-            {/* Asset Header */}
-            <div className="flex flex-wrap items-end justify-between gap-5 rounded-[24px] border border-[#D6E4DA] bg-white p-6">
-              <div className="space-y-2">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#0D3B22] font-mono text-[13px] font-bold uppercase text-[#69E64C]">
-                    {detail.symbol.slice(0, 4)}
-                  </span>
+            <div className="flex flex-wrap items-end justify-between gap-5 rounded-[24px] border border-[#E6EAE7] bg-white p-6">
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center gap-3.5">
+                  <AssetAvatar
+                    src={detail.image?.large || detail.image?.small}
+                    id={detail.id}
+                    symbol={detail.symbol}
+                    name={detail.name}
+                    size={52}
+                  />
                   <div>
-                    <div className="font-mono text-[10.5px] uppercase tracking-[0.11em] text-[#5A7063]">
-                      CoinGecko Asset Intelligence · Rank #{detail.market_cap_rank ?? 'N/A'}
+                    <div className="text-[11px] font-medium text-[#64786C]">
+                      Asset Intelligence · Rank #{detail.market_cap_rank ?? 'N/A'}
                     </div>
                     <h1 className="text-[28px] font-semibold tracking-[-0.03em] text-[#0D3B22]">
                       {detail.name}{' '}
-                      <span className="font-mono text-[16px] uppercase text-[#5A7063]">
+                      <span className="font-mono text-[16px] uppercase text-[#64786C]">
                         {detail.symbol}
                       </span>
                     </h1>
@@ -130,13 +136,13 @@ export default function AssetIntelligencePage({
                 <CoinGeckoAttribution showGeckoTerminal />
               </div>
 
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center gap-5">
                 <ScryButton
                   href={`/app/research/new?asset=${encodeURIComponent(detail.id)}`}
                   variant="primary"
                 >
                   <FlaskConical className="h-4 w-4" />
-                  <span>Start Inquiry on {detail.symbol.toUpperCase()}</span>
+                  <span>Research {detail.symbol.toUpperCase()}</span>
                 </ScryButton>
                 <ScryButton href="/markets" variant="secondary">
                   <span>All Markets</span>
@@ -145,7 +151,6 @@ export default function AssetIntelligencePage({
               </div>
             </div>
 
-            {/* Key Market Structure Stats */}
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
               {[
                 { label: 'Market Cap', value: formatUsd(md?.market_cap?.usd) },
@@ -160,7 +165,7 @@ export default function AssetIntelligencePage({
                 },
               ].map((stat) => (
                 <ScryCard key={stat.label} hoverable={false} className="p-5">
-                  <div className="font-mono text-[10px] uppercase tracking-[0.11em] text-[#5A7063]">
+                  <div className="text-[11px] font-medium text-[#64786C]">
                     {stat.label}
                   </div>
                   <div className="mt-1.5 tabular-nums text-[20px] font-semibold text-[#0D3B22]">
@@ -170,28 +175,25 @@ export default function AssetIntelligencePage({
               ))}
             </div>
 
-            {/* Historical Chart */}
             <MarketChart assetId={detail.id} assetName={detail.name} initialDays="30" />
 
-            {/* Related Scry Research Dossiers */}
             <ScryCard hoverable={false}>
-              <div className="flex items-center justify-between gap-3 border-b border-[#E6EFE9] pb-4">
+              <div className="flex items-center justify-between gap-3 border-b border-[#F0F2F1] pb-4">
                 <h2 className="text-[18px] font-semibold text-[#0D3B22]">
-                  Published Scry Dossiers on {detail.name} ({related.length})
+                  Published Research on {detail.name} ({related.length})
                 </h2>
                 <ScryButton
                   href={`/app/research/new?asset=${encodeURIComponent(detail.id)}`}
                   variant="secondary"
                   size="sm"
-                  className="!min-h-0 !px-0"
                 >
-                  <span>Publish new research</span>
+                  <span>Start new research</span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </ScryButton>
               </div>
 
               {related.length > 0 ? (
-                <div className="mt-4 divide-y divide-[#EDF4EF]">
+                <div className="mt-4 divide-y divide-[#F0F2F1]">
                   {related.map((d) => (
                     <div
                       key={d.id}
@@ -204,23 +206,23 @@ export default function AssetIntelligencePage({
                         >
                           {d.title}
                         </Link>
-                        <div className="font-mono text-[11px] text-[#5A7063]">
+                        <div className="text-[12px] capitalize text-[#556B5E]">
                           Verdict: {d.verdict.replace(/_/g, ' ')} · Confidence {Math.round(d.confidence * 100)}%
                         </div>
                       </div>
                       <Link
                         href={`/verify/${d.id}`}
-                        className="inline-flex items-center gap-1.5 font-mono text-[11.5px] font-semibold text-[#15803D]"
+                        className="scry-underline-draw inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#15803D]"
                       >
                         <ShieldCheck className="h-4 w-4" />
-                        <span>Verify on Solana</span>
+                        <span>Verify Record</span>
                       </Link>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p className="mt-4 text-[13.5px] text-[#5A7063]">
-                  No public dossiers published for {detail.name} yet. Launch the Analyst Council above to create the first evidence-backed dossier.
+                <p className="mt-4 text-[13.5px] text-[#556B5E]">
+                  No public dossiers published for {detail.name} yet. Start an inquiry above to publish the first evidence-backed dossier.
                 </p>
               )}
             </ScryCard>

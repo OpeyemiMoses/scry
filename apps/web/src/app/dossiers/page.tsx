@@ -6,6 +6,8 @@ import { ArrowRight, Plus, ShieldCheck } from 'lucide-react';
 import { SiteNav } from '@/components/SiteNav';
 import { SiteFooter } from '@/components/SiteFooter';
 import { StatePanel } from '@/components/app/StatePanel';
+import { SkeletonDossierList } from '@/components/ScrySkeleton';
+import { AssetAvatar } from '@/components/AssetAvatar';
 import { ScryButton } from '@/components/ScryButton';
 import { ScryCard } from '@/components/ScryCard';
 import { clientApiFetch } from '@/lib/client-api';
@@ -29,7 +31,7 @@ export default function DossiersLibraryPage() {
       : dossiers.filter((d) => d.category === categoryFilter);
 
   return (
-    <div className="min-h-screen bg-[#F5F9F5] text-[#16281E]">
+    <div className="min-h-screen bg-white text-[#122119]">
       <SiteNav />
 
       <main className="scry-container py-10 sm:py-12 space-y-8">
@@ -39,8 +41,8 @@ export default function DossiersLibraryPage() {
             <h1 className="mt-2 text-[clamp(30px,4vw,44px)] font-semibold tracking-[-0.03em] text-[#0D3B22]">
               Published Research Dossiers
             </h1>
-            <p className="mt-2 text-[15px] text-[#526A5D]">
-              Every published dossier preserves its CoinGecko evidence snapshot, independent analyst debate, and cryptographic Solana commitment.
+            <p className="mt-2 text-[15px] text-[#556B5E]">
+              Every published dossier preserves its live market snapshot, independent specialist debate, and permanent public verification record.
             </p>
           </div>
           <ScryButton href="/app/research/new" variant="primary" size="sm" className="rounded-[14px]">
@@ -56,10 +58,10 @@ export default function DossiersLibraryPage() {
                 key={cat}
                 type="button"
                 onClick={() => setCategoryFilter(cat)}
-                className={`rounded-[12px] px-3.5 py-2 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] transition-colors ${
+                className={`rounded-[12px] px-3.5 py-2 text-[12px] font-semibold capitalize transition-all ${
                   categoryFilter === cat
                     ? 'bg-[#0D3B22] text-white'
-                    : 'border border-[#D6E4DA] bg-white text-[#4A6456] hover:border-[#9ED4AE]'
+                    : 'border border-[#E6EAE7] bg-white text-[#4A6355] hover:border-[#B9DFC4]'
                 }`}
               >
                 {cat.replace(/_/g, ' ')}
@@ -69,16 +71,12 @@ export default function DossiersLibraryPage() {
         </div>
 
         {loading ? (
-          <StatePanel
-            mascotState="walk"
-            title="Loading research library..."
-            description="Fetching published dossiers and Solana commitment metadata."
-          />
+          <SkeletonDossierList count={4} />
         ) : filtered.length === 0 ? (
           <StatePanel
             mascotState="idle"
-            title="No dossiers match this filter"
-            description="Launch a new Analyst Council inquiry to publish an inspectable dossier."
+            title="No dossiers match this category yet"
+            description="Start a new Analyst Council inquiry to publish an inspectable dossier."
             action={
               <ScryButton href="/app/research/new" variant="primary" size="sm">
                 <span>Start an Inquiry</span>
@@ -91,10 +89,18 @@ export default function DossiersLibraryPage() {
               <ScryCard key={d.id} className="flex flex-col justify-between">
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="rounded-md bg-[#0D3B22] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#69E64C]">
-                      {d.assets?.[0]?.symbol || 'MULTI'}
-                    </span>
-                    <span className="rounded-md bg-[#EAF8EE] px-2.5 py-0.5 font-mono text-[10.5px] font-semibold capitalize text-[#15803D]">
+                    <div className="flex items-center gap-2.5">
+                      <AssetAvatar
+                        id={d.assets?.[0]?.coingeckoId}
+                        symbol={d.assets?.[0]?.symbol}
+                        name={d.assets?.[0]?.name}
+                        size={30}
+                      />
+                      <span className="text-[12px] font-semibold uppercase text-[#556B5E]">
+                        {d.assets?.[0]?.symbol || 'Market'}
+                      </span>
+                    </div>
+                    <span className="rounded-full bg-[#EAF8EE] px-2.5 py-0.5 text-[11px] font-semibold capitalize text-[#15803D]">
                       {d.verdict.replace(/_/g, ' ')} · {Math.round(d.confidence * 100)}%
                     </span>
                   </div>
@@ -104,20 +110,20 @@ export default function DossiersLibraryPage() {
                   >
                     {d.title}
                   </Link>
-                  <p className="mt-2 line-clamp-3 text-[13.5px] leading-relaxed text-[#526A5D]">
+                  <p className="mt-2 line-clamp-3 text-[13.5px] leading-relaxed text-[#556B5E]">
                     {d.executiveSummary}
                   </p>
                 </div>
 
-                <div className="mt-5 flex items-center justify-between border-t border-[#EDF4EF] pt-3.5">
+                <div className="mt-5 flex items-center justify-between border-t border-[#F0F2F1] pt-3.5">
                   <Link
                     href={`/verify/${d.id}`}
-                    className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-[#15803D] hover:text-[#0D3B22]"
+                    className="scry-underline-draw inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#15803D] hover:text-[#0D3B22]"
                   >
                     <ShieldCheck className="h-3.5 w-3.5" />
-                    <span>Verify Onchain</span>
+                    <span>Verify Record</span>
                   </Link>
-                  <ScryButton href={`/dossiers/${d.id}`} variant="secondary" size="sm" className="!min-h-0 !px-0">
+                  <ScryButton href={`/dossiers/${d.id}`} variant="secondary" size="sm">
                     <span>Read dossier</span>
                     <ArrowRight className="h-3.5 w-3.5" />
                   </ScryButton>

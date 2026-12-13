@@ -7,6 +7,7 @@ import { SiteNav } from '@/components/SiteNav';
 import { SiteFooter } from '@/components/SiteFooter';
 import { StatePanel } from '@/components/app/StatePanel';
 import { ScryCard } from '@/components/ScryCard';
+import { SkeletonDossierList } from '@/components/ScrySkeleton';
 import { clientApiFetch } from '@/lib/client-api';
 
 interface RankingRow {
@@ -31,7 +32,7 @@ export default function RankingsPage() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#F5F9F5] text-[#16281E]">
+    <div className="min-h-screen bg-white text-[#122119]">
       <SiteNav />
       <main className="scry-container py-10 space-y-8">
         <div className="max-w-[640px]">
@@ -45,7 +46,7 @@ export default function RankingsPage() {
         </div>
 
         {loading ? (
-          <StatePanel mascotState="walk" title="Loading calibration rankings..." description="Computing verified researcher performance records." />
+          <SkeletonDossierList count={4} />
         ) : rows.length === 0 ? (
           <StatePanel
             mascotState="idle"

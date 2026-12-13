@@ -7,6 +7,8 @@ import { AppShell } from '@/components/app/AppShell';
 import { StatePanel } from '@/components/app/StatePanel';
 import { ScryButton } from '@/components/ScryButton';
 import { ScryCard } from '@/components/ScryCard';
+import { SkeletonDossierList } from '@/components/ScrySkeleton';
+import { AssetAvatar } from '@/components/AssetAvatar';
 import { clientApiFetch } from '@/lib/client-api';
 import type { LiveDossierSummary } from '@/lib/api';
 
@@ -24,7 +26,7 @@ export default function ResearchWorkspacePage() {
   return (
     <AppShell
       title="Research Workspace"
-      subtitle="Launch blind multi-analyst inquiries backed by live CoinGecko snapshots and Solana Devnet commitments."
+      subtitle="Launch blind multi-analyst inquiries backed by live market snapshots and permanent public verification."
       action={
         <ScryButton href="/app/research/new" variant="primary" size="sm" className="rounded-[14px]">
           <Plus className="h-4 w-4" />
@@ -33,11 +35,7 @@ export default function ResearchWorkspacePage() {
       }
     >
       {loading ? (
-        <StatePanel
-          mascotState="walk"
-          title="Loading research workspace..."
-          description="Retrieving recent research inquiries and published dossiers."
-        />
+        <SkeletonDossierList count={4} />
       ) : dossiers.length === 0 ? (
         <StatePanel
           mascotState="goggles"
@@ -57,9 +55,12 @@ export default function ResearchWorkspacePage() {
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="rounded-md bg-[#0D3B22] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#69E64C]">
-                      {d.assets?.[0]?.symbol || 'MULTI'}
-                    </span>
+                    <AssetAvatar
+                      id={d.assets?.[0]?.coingeckoId}
+                      symbol={d.assets?.[0]?.symbol}
+                      name={d.assets?.[0]?.name}
+                      size={28}
+                    />
                     <span className="font-mono text-[10px] uppercase tracking-[0.09em] text-[#5A7063]">
                       {d.category.replace(/_/g, ' ')}
                     </span>

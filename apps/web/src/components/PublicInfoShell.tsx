@@ -14,7 +14,7 @@ export function PublicInfoShell({
   children: ReactNode;
 }) {
   return (
-    <div className="min-h-screen bg-[#F5F9F5] text-[#16281E]">
+    <div className="min-h-screen bg-white text-[#122119]">
       <SiteNav />
       <main className="scry-container py-12 space-y-8">
         <div className="max-w-[700px]">
@@ -22,7 +22,7 @@ export function PublicInfoShell({
           <h1 className="mt-2.5 text-[clamp(30px,4vw,46px)] font-semibold leading-[1.1] tracking-[-0.03em] text-[#0D3B22]">
             {title}
           </h1>
-          <p className="mt-3 text-[16px] leading-[1.7] text-[#526A5D]">{lead}</p>
+          <p className="mt-3 text-[16px] leading-[1.7] text-[#556B5E]">{lead}</p>
         </div>
         {children}
       </main>

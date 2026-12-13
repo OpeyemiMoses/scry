@@ -3,8 +3,8 @@
 import { use, useEffect, useState } from 'react';
 import {
   CheckCircle2,
+  ChevronDown,
   ExternalLink,
-  FileCode2,
   ShieldCheck,
   XCircle,
 } from 'lucide-react';
@@ -12,11 +12,12 @@ import { ScryMascot } from '@scry/ui';
 import { SiteNav } from '@/components/SiteNav';
 import { SiteFooter } from '@/components/SiteFooter';
 import { StatePanel } from '@/components/app/StatePanel';
+import { SkeletonCard } from '@/components/ScrySkeleton';
 import { ScryButton } from '@/components/ScryButton';
 import { ScryCard } from '@/components/ScryCard';
 import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution';
 import { clientApiFetch } from '@/lib/client-api';
-import { shortHash, SOLANA_NETWORK, SOLANA_PROGRAM_ID } from '@/lib/api';
+import { SOLANA_NETWORK } from '@/lib/api';
 
 interface VerifyPayload {
   verified: boolean;
@@ -31,18 +32,22 @@ interface VerifyPayload {
     pda?: string;
     txSignature?: string;
     network?: string;
-    contentHash?: string;
-    evidenceRootHash?: string;
     explorerUrl?: string;
   } | null;
 }
 
 interface ReconstructPayload {
-  reconstructionType?: string;
   dossier?: { title?: string; primaryQuestion?: string; verdict?: string; confidence?: number };
-  evidenceSnapshot?: { id?: string; merkleRoot?: string; createdAt?: string };
-  analystSubmissions?: Array<{ role: string; conclusion: string; confidence: number; modelId?: string }>;
+  analystSubmissions?: Array<{ role: string; conclusion: string; confidence: number }>;
 }
+
+const CHECK_LABELS: Record<string, string> = {
+  offchainIntegrity: 'Document Integrity Matched',
+  evidenceIntegrity: 'Preserved Market Evidence Valid',
+  onchainCommitmentFound: 'Public Record Confirmed',
+  contentHashMatch: 'Published Text Unaltered',
+  evidenceRootMatch: 'Evidence Snapshot Unaltered',
+};
 
 export default function VerifyDossierPage({
   params,
@@ -54,6 +59,7 @@ export default function VerifyDossierPage({
   const [recon, setRecon] = useState<ReconstructPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [showProofDetails, setShowProofDetails] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -65,7 +71,7 @@ export default function VerifyDossierPage({
       if (vRes.ok && vRes.data) {
         setVerify(vRes.data);
       } else {
-        setError(vRes.error?.message || 'Unable to verify this dossier ID.');
+        setError(vRes.error?.message || 'Unable to locate this verification record.');
       }
       if (rRes.ok && rRes.data) setRecon(rRes.data);
       setLoading(false);
@@ -76,21 +82,23 @@ export default function VerifyDossierPage({
   }, [id]);
 
   return (
-    <div className="min-h-screen bg-[#F5F9F5] text-[#16281E]">
+    <div className="min-h-screen bg-white text-[#122119]">
       <SiteNav />
 
       <main className="scry-container py-10 space-y-6">
         {loading ? (
-          <StatePanel
-            mascotState="goggles"
-            title="Recomputing SHA-256 digests and checking Solana Devnet..."
-            description="Fetching offchain canonical snapshot, verifying Merkle evidence root, and reading the Solana Anchor PDA."
-          />
+          <div className="space-y-6">
+            <SkeletonCard lines={4} />
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              <SkeletonCard lines={3} />
+              <SkeletonCard lines={3} />
+            </div>
+          </div>
         ) : error || !verify ? (
           <StatePanel
             mascotState="caution"
             title="Verification record not found"
-            description={error || 'No public dossier commitment matches this ID.'}
+            description={error || 'No public research record matches this reference.'}
             action={
               <ScryButton href="/dossiers" variant="primary" size="sm">
                 <span>Browse Verified Dossiers</span>
@@ -99,8 +107,7 @@ export default function VerifyDossierPage({
           />
         ) : (
           <>
-            {/* Top Verification Proof Hero */}
-            <div className="rounded-[26px] border border-[#BBE5C6] bg-white p-6 sm:p-8 shadow-[0_20px_56px_rgba(13,59,34,0.06)]">
+            <div className="rounded-[26px] border border-[#D4E9DA] bg-white p-6 sm:p-8 shadow-[0_20px_56px_rgba(13,59,34,0.06)]">
               <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
                 <div className="flex items-center gap-5">
                   <ScryMascot
@@ -110,24 +117,24 @@ export default function VerifyDossierPage({
                     showGroundTrack={false}
                   />
                   <div>
-                    <div className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#15803D]">
+                    <div className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-[0.11em] text-[#15803D]">
                       <ShieldCheck className="h-4 w-4" />
-                      <span>Independent Cryptographic Verification</span>
+                      <span>Independent Record Check</span>
                     </div>
                     <h1 className="mt-1.5 text-[24px] font-semibold tracking-[-0.025em] text-[#0D3B22] sm:text-[30px]">
                       {verify.verified
-                        ? 'Verified against Solana Devnet'
-                        : 'Verification Incomplete or Offchain Only'}
+                        ? 'Verified Authentic Record'
+                        : 'Pending Public Confirmation'}
                     </h1>
-                    <p className="mt-1 font-mono text-[12px] text-[#5A7063]">
-                      Dossier ID: {verify.dossierId}
+                    <p className="mt-1 text-[13.5px] text-[#556B5E]">
+                      {recon?.dossier?.title || 'Published market research dossier'}
                     </p>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="flex flex-wrap items-center gap-4">
                   <ScryButton href={`/dossiers/${verify.dossierId}`} variant="secondary" size="sm">
-                    <span>Open Dossier</span>
+                    <span>Read Full Dossier</span>
                   </ScryButton>
                   {verify.onchain?.pda && (
                     <a
@@ -137,122 +144,100 @@ export default function VerifyDossierPage({
                       }
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex min-h-[42px] items-center gap-2 rounded-[14px] bg-[#0D3B22] px-4 text-[13px] font-semibold text-white hover:bg-[#16A34A]"
+                      className="inline-flex min-h-[42px] items-center gap-2 rounded-[14px] bg-[#0D3B22] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#16A34A]"
                     >
-                      <span>View on Solana Explorer</span>
+                      <span>View Public Record</span>
                       <ExternalLink className="h-3.5 w-3.5" />
                     </a>
                   )}
                 </div>
               </div>
 
-              {/* Cryptographic Checks Grid */}
               <div className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {Object.entries(verify.checks || {}).map(([key, passed]) => (
                   <div
                     key={key}
                     className={`flex items-center justify-between rounded-[14px] border px-4 py-3 ${
                       passed
-                        ? 'border-[#C6E8CF] bg-[#F2FBF4] text-[#0D3B22]'
+                        ? 'border-[#C6E8CF] bg-[#F4FBF6] text-[#0D3B22]'
                         : 'border-[#EBC5C3] bg-[#FDEEEE] text-[#B63B37]'
                     }`}
                   >
-                    <span className="font-mono text-[11.5px] font-semibold">
-                      {key.replace(/([A-Z])/g, ' $1').trim()}
+                    <span className="text-[12.5px] font-semibold">
+                      {CHECK_LABELS[key] || key.replace(/([A-Z])/g, ' $1').trim()}
                     </span>
                     {passed ? (
-                      <CheckCircle2 className="h-4 w-4 text-[#16A34A]" />
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-[#16A34A]" />
                     ) : (
-                      <XCircle className="h-4 w-4 text-[#D66C68]" />
+                      <XCircle className="h-4 w-4 shrink-0 text-[#D66C68]" />
                     )}
                   </div>
                 ))}
               </div>
             </div>
 
-            {/* Offchain vs Onchain Hash Comparison */}
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-              <ScryCard hoverable={false}>
-                <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.11em] text-[#15803D]">
-                  Offchain Recomputed Digests
-                </div>
-                <dl className="mt-4 space-y-3 text-[12.5px]">
-                  <div className="rounded-[12px] bg-[#F5F9F5] p-3">
-                    <dt className="text-[#5A7063]">Canonical Dossier SHA-256</dt>
-                    <dd className="mt-1 break-all font-mono font-medium text-[#0D3B22]">
-                      {verify.offchain?.contentHash || 'Unavailable'}
-                    </dd>
-                  </div>
-                  <div className="rounded-[12px] bg-[#F5F9F5] p-3">
-                    <dt className="text-[#5A7063]">Evidence Merkle Root</dt>
-                    <dd className="mt-1 break-all font-mono font-medium text-[#0D3B22]">
-                      {verify.offchain?.evidenceRootHash || 'Unavailable'}
-                    </dd>
-                  </div>
-                </dl>
-              </ScryCard>
-
-              <ScryCard hoverable={false}>
-                <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.11em] text-[#15803D]">
-                  Solana {SOLANA_NETWORK} Account State
-                </div>
-                <dl className="mt-4 space-y-3 text-[12.5px]">
-                  <div className="rounded-[12px] bg-[#F5F9F5] p-3">
-                    <dt className="text-[#5A7063]">Dossier Commitment PDA</dt>
-                    <dd className="mt-1 break-all font-mono font-medium text-[#0D3B22]">
-                      {verify.onchain?.pda || 'Not committed onchain'}
-                    </dd>
-                  </div>
-                  <div className="rounded-[12px] bg-[#F5F9F5] p-3">
-                    <dt className="text-[#5A7063]">Anchor Program ID</dt>
-                    <dd className="mt-1 break-all font-mono font-medium text-[#0D3B22]">
-                      {SOLANA_PROGRAM_ID}
-                    </dd>
-                  </div>
-                  {verify.onchain?.txSignature && (
-                    <div className="rounded-[12px] bg-[#F5F9F5] p-3">
-                      <dt className="text-[#5A7063]">Confirmation Transaction</dt>
-                      <dd className="mt-1 break-all font-mono font-medium text-[#15803D]">
-                        {shortHash(verify.onchain.txSignature, 18, 14)}
-                      </dd>
-                    </div>
-                  )}
-                </dl>
-              </ScryCard>
-            </div>
-
-            {/* Research Reconstruction Viewer */}
             {recon && (
               <ScryCard hoverable={false}>
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6EFE9] pb-4">
-                  <div className="inline-flex items-center gap-2">
-                    <FileCode2 className="h-4 w-4 text-[#16A34A]" />
-                    <h2 className="text-[17px] font-semibold text-[#0D3B22]">
-                      Research Reconstruction ({recon.reconstructionType || 'preserved_inputs'})
-                    </h2>
-                  </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F0F2F1] pb-4">
+                  <h2 className="text-[17px] font-semibold text-[#0D3B22]">
+                    Preserved Research Reconstruction
+                  </h2>
                   <CoinGeckoAttribution showGeckoTerminal />
                 </div>
 
-                <p className="mt-3 text-[13px] leading-relaxed text-[#5A7063]">
-                  Reconstruction uses the original preserved CoinGecko snapshot and recorded model outputs rather than silently substituting current market data.
+                <p className="mt-3 text-[13.5px] leading-relaxed text-[#556B5E]">
+                  This reconstruction loads the original market snapshot and analyst reasoning recorded at publication time, never substituting today&apos;s market values.
                 </p>
 
                 {recon.analystSubmissions && recon.analystSubmissions.length > 0 && (
                   <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
                     {recon.analystSubmissions.map((sub, i) => (
-                      <div key={i} className="rounded-[14px] border border-[#E4EFE7] bg-[#F8FCF9] p-4">
-                        <div className="flex items-center justify-between font-mono text-[10.5px] uppercase text-[#15803D]">
+                      <div key={i} className="rounded-[14px] border border-[#ECEFEF] bg-[#FAFAFA] p-4">
+                        <div className="flex items-center justify-between text-[11.5px] font-semibold capitalize text-[#15803D]">
                           <span>{sub.role.replace(/_/g, ' ')}</span>
-                          <span>{Math.round(sub.confidence * 100)}% conf.</span>
+                          <span>{Math.round(sub.confidence * 100)}% confidence</span>
                         </div>
-                        <p className="mt-2 text-[13px] text-[#2C4638]">{sub.conclusion}</p>
+                        <p className="mt-2 text-[13px] leading-relaxed text-[#2C4638]">
+                          {sub.conclusion}
+                        </p>
                       </div>
                     ))}
                   </div>
                 )}
               </ScryCard>
             )}
+
+            {/* Collapsible Raw Proof Fingerprints (tucked away cleanly for auditors) */}
+            <div className="rounded-[20px] border border-[#ECEFEF] bg-[#FAFAFA] px-5 py-4">
+              <button
+                type="button"
+                onClick={() => setShowProofDetails((v) => !v)}
+                className="flex w-full items-center justify-between text-[13px] font-semibold text-[#556B5E] hover:text-[#0D3B22]"
+              >
+                <span>View verification fingerprints</span>
+                <ChevronDown
+                  className={`h-4 w-4 transition-transform duration-200 ${
+                    showProofDetails ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+              {showProofDetails && (
+                <div className="mt-4 grid grid-cols-1 gap-3 text-[12px] sm:grid-cols-2">
+                  <div className="rounded-[12px] bg-white p-3">
+                    <div className="text-[#64786C]">Document Fingerprint</div>
+                    <div className="mt-1 break-all font-mono text-[#0D3B22]">
+                      {verify.offchain?.contentHash || 'Unavailable'}
+                    </div>
+                  </div>
+                  <div className="rounded-[12px] bg-white p-3">
+                    <div className="text-[#64786C]">Evidence Snapshot Fingerprint</div>
+                    <div className="mt-1 break-all font-mono text-[#0D3B22]">
+                      {verify.offchain?.evidenceRootHash || 'Unavailable'}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
           </>
         )}
       </main>

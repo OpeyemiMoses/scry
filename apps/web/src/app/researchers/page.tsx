@@ -8,6 +8,7 @@ import { SiteFooter } from '@/components/SiteFooter';
 import { StatePanel } from '@/components/app/StatePanel';
 import { ScryButton } from '@/components/ScryButton';
 import { ScryCard } from '@/components/ScryCard';
+import { SkeletonMarketGrid } from '@/components/ScrySkeleton';
 import { clientApiFetch } from '@/lib/client-api';
 
 interface ResearcherRow {
@@ -30,7 +31,7 @@ export default function ResearchersPage() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#F5F9F5] text-[#16281E]">
+    <div className="min-h-screen bg-white text-[#122119]">
       <SiteNav />
       <main className="scry-container py-10 space-y-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
@@ -49,7 +50,7 @@ export default function ResearchersPage() {
         </div>
 
         {loading ? (
-          <StatePanel mascotState="walk" title="Loading researchers..." description="Retrieving verified researcher profiles." />
+          <SkeletonMarketGrid count={6} />
         ) : researchers.length === 0 ? (
           <StatePanel
             mascotState="wink"

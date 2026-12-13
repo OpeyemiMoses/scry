@@ -6,6 +6,7 @@ import { SiteNav } from '@/components/SiteNav';
 import { SiteFooter } from '@/components/SiteFooter';
 import { StatePanel } from '@/components/app/StatePanel';
 import { ScryCard } from '@/components/ScryCard';
+import { SkeletonCard } from '@/components/ScrySkeleton';
 import { clientApiFetch } from '@/lib/client-api';
 
 interface RepDetail {
@@ -34,11 +35,11 @@ export default function ResearcherProfilePage({
   }, [id]);
 
   return (
-    <div className="min-h-screen bg-[#F5F9F5] text-[#16281E]">
+    <div className="min-h-screen bg-white text-[#122119]">
       <SiteNav />
       <main className="scry-container py-10 space-y-6">
         {loading ? (
-          <StatePanel mascotState="goggles" title="Loading researcher record..." description="Fetching calibration metrics and published history." />
+          <SkeletonCard lines={4} />
         ) : (
           <ScryCard hoverable={false} className="p-7">
             <div className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase text-[#15803D]">

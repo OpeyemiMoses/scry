@@ -8,13 +8,13 @@
   html {
     scroll-behavior: smooth;
     background-color: #FFFFFF;
-    color: #16281E;
+    color: #122119;
   }
 
   body {
     font-family: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
     background-color: #FFFFFF;
-    color: #16281E;
+    color: #122119;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overflow-x: hidden;
@@ -32,24 +32,85 @@
   }
 
   .scry-section {
-    padding-block: clamp(72px, 8.5vw, 118px);
+    padding-block: clamp(76px, 8.8vw, 122px);
   }
 
+  /* Pure crisp white card with clean neutral border and fluid lift */
   .scry-card {
-    @apply rounded-[20px] border border-[#D6E4DA] bg-white p-6 transition-all duration-200;
+    @apply rounded-[20px] border border-[#E6EAE7] bg-white p-6 transition-all duration-300 ease-out;
   }
 
   .scry-card:hover {
-    @apply -translate-y-0.5 border-[#9ED4AE] shadow-[0_16px_40px_rgba(13,59,34,0.06)];
+    @apply -translate-y-1 border-[#B9DFC4] shadow-[0_20px_48px_rgba(13,59,34,0.07)];
   }
 
+  /* Clean neutral alabaster showcase panel (not greenish) */
   .scry-panel {
-    @apply relative overflow-hidden rounded-[28px] border border-[#D6E4DA] bg-[#F5F9F5] p-5 sm:p-8 shadow-[0_28px_70px_rgba(13,59,34,0.08)];
+    @apply relative overflow-hidden rounded-[28px] border border-[#E6EAE7] bg-[#F8F9F8] p-5 sm:p-8 shadow-[0_28px_72px_rgba(13,59,34,0.07)];
+  }
+
+  /* Left-to-right animated underline for ALL secondary buttons and nav buttons */
+  .scry-underline-draw {
+    position: relative;
+  }
+
+  .scry-underline-draw::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -3px;
+    height: 1.75px;
+    background-color: currentColor;
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .scry-underline-draw:hover::after,
+  .scry-underline-draw:focus-visible::after,
+  .scry-underline-draw[data-active="true"]::after {
+    transform: scaleX(1);
   }
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Smooth Shimmer Skeleton Loading State */
+@keyframes scryShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.scry-skeleton {
+  background: linear-gradient(90deg, #F0F2F1 25%, #F8FAF9 50%, #F0F2F1 75%);
+  background-size: 200% 100%;
+  animation: scryShimmer 1.6s ease-in-out infinite;
+}
+
+/* Smooth Fluid Motion Keyframes */
+@keyframes scryFloatGentle {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes scryFlowDash {
+  0% {
+    stroke-dashoffset: 36;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
 }
 
 @keyframes scryPulseRing {
@@ -58,12 +119,35 @@
     transform: scale(1);
   }
   50% {
-    opacity: 0.85;
-    transform: scale(1.02);
+    opacity: 0.88;
+    transform: scale(1.025);
   }
+}
+
+.scry-float-slow {
+  animation: scryFloatGentle 5.5s ease-in-out infinite;
+}
+
+.scry-float-delay {
+  animation: scryFloatGentle 6.4s ease-in-out 1.2s infinite;
+}
+
+.scry-flow-line {
+  stroke-dasharray: 6 6;
+  animation: scryFlowDash 1.9s linear infinite;
 }
 
 .scry-orbit-pulse {
   animation: scryPulseRing 5s ease-in-out infinite;
   transform-origin: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scry-float-slow,
+  .scry-float-delay,
+  .scry-flow-line,
+  .scry-orbit-pulse,
+  .scry-skeleton {
+    animation: none;
+  }
 }

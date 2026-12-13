@@ -7,6 +7,8 @@ import { AppShell } from '@/components/app/AppShell';
 import { StatePanel } from '@/components/app/StatePanel';
 import { ScryButton } from '@/components/ScryButton';
 import { ScryCard } from '@/components/ScryCard';
+import { SkeletonDossierList } from '@/components/ScrySkeleton';
+import { AssetAvatar } from '@/components/AssetAvatar';
 import { clientApiFetch } from '@/lib/client-api';
 import type { LiveDossierSummary } from '@/lib/api';
 
@@ -24,7 +26,7 @@ export default function AppDossiersPage() {
   return (
     <AppShell
       title="Saved & Authored Dossiers"
-      subtitle="Manage drafts, published research records, linked v2 revisions, and Solana Devnet commitments."
+      subtitle="Manage drafts, published research records, linked revisions, and verified records."
       action={
         <ScryButton href="/app/research/new" variant="primary" size="sm" className="rounded-[14px]">
           <Plus className="h-4 w-4" />
@@ -33,7 +35,7 @@ export default function AppDossiersPage() {
       }
     >
       {loading ? (
-        <StatePanel mascotState="walk" title="Loading dossiers..." description="Retrieving authored and visible research records." />
+        <SkeletonDossierList count={4} />
       ) : dossiers.length === 0 ? (
         <StatePanel
           mascotState="idle"
@@ -45,15 +47,23 @@ export default function AppDossiersPage() {
         <div className="space-y-3">
           {dossiers.map((d) => (
             <ScryCard key={d.id} className="flex flex-wrap items-center justify-between gap-4">
-              <div className="min-w-0 space-y-1">
-                <div className="flex items-center gap-2 font-mono text-[10.5px] uppercase text-[#15803D]">
-                  <span>{d.publicationState}</span>
-                  <span>·</span>
-                  <span>{d.verdict.replace(/_/g, ' ')} ({Math.round(d.confidence * 100)}%)</span>
+              <div className="flex min-w-0 items-center gap-3">
+                <AssetAvatar
+                  id={d.assets?.[0]?.coingeckoId}
+                  symbol={d.assets?.[0]?.symbol}
+                  name={d.assets?.[0]?.name}
+                  size={34}
+                />
+                <div className="min-w-0 space-y-1">
+                  <div className="flex items-center gap-2 text-[11px] capitalize text-[#15803D]">
+                    <span>{d.publicationState}</span>
+                    <span>·</span>
+                    <span>{d.verdict.replace(/_/g, ' ')} ({Math.round(d.confidence * 100)}%)</span>
+                  </div>
+                  <Link href={`/dossiers/${d.id}`} className="block text-[16px] font-semibold text-[#0D3B22] hover:text-[#16A34A]">
+                    {d.title}
+                  </Link>
                 </div>
-                <Link href={`/dossiers/${d.id}`} className="block text-[16px] font-semibold text-[#0D3B22] hover:text-[#16A34A]">
-                  {d.title}
-                </Link>
               </div>
               <div className="flex items-center gap-4">
                 <Link href={`/verify/${d.id}`} className="inline-flex items-center gap-1 font-mono text-[11.5px] font-semibold text-[#15803D]">

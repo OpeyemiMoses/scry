@@ -8,6 +8,7 @@ import { SiteFooter } from '@/components/SiteFooter';
 import { StatePanel } from '@/components/app/StatePanel';
 import { ScryButton } from '@/components/ScryButton';
 import { ScryCard } from '@/components/ScryCard';
+import { SkeletonMarketGrid } from '@/components/ScrySkeleton';
 import { clientApiFetch } from '@/lib/client-api';
 
 interface ForecastRow {
@@ -32,7 +33,7 @@ export default function PublicForecastsPage() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#F5F9F5] text-[#16281E]">
+    <div className="min-h-screen bg-white text-[#122119]">
       <SiteNav />
       <main className="scry-container py-10 space-y-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
@@ -51,7 +52,7 @@ export default function PublicForecastsPage() {
         </div>
 
         {loading ? (
-          <StatePanel mascotState="walk" title="Loading public forecasts..." description="Fetching active and resolved market forecasts." />
+          <SkeletonMarketGrid count={6} />
         ) : forecasts.length === 0 ? (
           <StatePanel
             mascotState="idle"
