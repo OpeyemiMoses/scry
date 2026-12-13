@@ -38,10 +38,10 @@ export function ScryButton({
   let variantClass = '';
   if (variant === 'primary') {
     variantClass =
-      'rounded-[16px] bg-[#16A34A] text-white hover:-translate-y-0.5 hover:bg-[#138A3E] hover:shadow-[0_12px_28px_rgba(22,163,74,0.24)] active:translate-y-0 active:scale-[0.98]';
+      'scry-btn-primary rounded-[16px] bg-[#16A34A] text-white hover:-translate-y-0.5 hover:bg-[#138A3E] hover:shadow-[0_12px_28px_rgba(22,163,74,0.24)] active:translate-y-0 active:scale-[0.98]';
   } else if (variant === 'primary-inverted') {
     variantClass =
-      'rounded-[16px] bg-white text-[#0D3B22] hover:-translate-y-0.5 hover:bg-[#F7F9F8] hover:shadow-[0_12px_28px_rgba(9,36,22,0.20)] active:translate-y-0 active:scale-[0.98]';
+      'scry-btn-inverted rounded-[16px] bg-white text-[#0D3B22] hover:-translate-y-0.5 hover:bg-[#F7F9F8] hover:shadow-[0_12px_28px_rgba(9,36,22,0.20)] active:translate-y-0 active:scale-[0.98]';
   } else if (variant === 'soft') {
     variantClass =
       'rounded-[14px] bg-[#F3F6F4] text-[#0D3B22] hover:bg-[#E7F5EB] hover:text-[#0D3B22] active:scale-[0.98]';

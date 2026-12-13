@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Menu, X } from 'lucide-react';
 import { ScryLogo } from '@scry/ui';
 import { ScryButton } from './ScryButton';
+import { ThemeToggleButton, useScryTheme } from './providers/ThemeProvider';
 
 export interface SiteNavProps {
   landingAnchors?: boolean;
@@ -27,6 +28,7 @@ const STANDARD_LINKS = [
 ];
 
 export function SiteNav({ landingAnchors = false }: SiteNavProps) {
+  const { isDark } = useScryTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [overDarkBand, setOverDarkBand] = useState(false);
   const [activeSection, setActiveSection] = useState<string | null>(null);
@@ -75,8 +77,9 @@ export function SiteNav({ landingAnchors = false }: SiteNavProps) {
     };
   }, [landingAnchors]);
 
-  const linkColor = overDarkBand
-    ? 'text-white/95 hover:text-white'
+  const useDarkTone = overDarkBand || isDark;
+  const linkColor = useDarkTone
+    ? 'text-white/95 hover:text-[#69E64C]'
     : 'text-[#182B20] hover:text-[#16A34A]';
 
   return (
@@ -86,7 +89,7 @@ export function SiteNav({ landingAnchors = false }: SiteNavProps) {
           <Link href="/" className="inline-flex items-center focus-visible:outline-none">
             <ScryLogo
               variant="lockup"
-              theme={overDarkBand ? 'dark' : 'light'}
+              theme={useDarkTone ? 'dark' : 'light'}
               height={32}
             />
           </Link>
@@ -115,14 +118,15 @@ export function SiteNav({ landingAnchors = false }: SiteNavProps) {
                 ))}
           </nav>
 
-          {/* Right Action */}
-          <div className="hidden items-center gap-5 md:flex">
+          {/* Right Action (includes Dark Mode toggle on public top nav) */}
+          <div className="hidden items-center gap-4 md:flex">
             <Link
               href="/discover"
               className={`scry-underline-draw py-1 text-[13.5px] font-semibold transition-colors ${linkColor}`}
             >
               Discover
             </Link>
+            <ThemeToggleButton overDark={overDarkBand} />
             <ScryButton
               href="/app"
               variant={overDarkBand ? 'primary-inverted' : 'primary'}
@@ -133,16 +137,19 @@ export function SiteNav({ landingAnchors = false }: SiteNavProps) {
             </ScryButton>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setMobileOpen((v) => !v)}
-            aria-label="Toggle menu"
-            className={`inline-flex h-10 w-10 items-center justify-center rounded-xl transition-colors md:hidden ${
-              overDarkBand ? 'text-white' : 'text-[#0D3B22]'
-            }`}
-          >
-            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </button>
+          <div className="flex items-center gap-1.5 md:hidden">
+            <ThemeToggleButton overDark={overDarkBand} />
+            <button
+              type="button"
+              onClick={() => setMobileOpen((v) => !v)}
+              aria-label="Toggle menu"
+              className={`inline-flex h-10 w-10 items-center justify-center rounded-xl transition-colors ${
+                useDarkTone ? 'text-white' : 'text-[#0D3B22]'
+              }`}
+            >
+              {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
+          </div>
         </div>
 
         {/* Mobile Drawer */}

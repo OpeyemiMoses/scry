@@ -40,7 +40,7 @@ export function ScryCardArt({
 }) {
   return (
     <div
-      className={`mb-5 flex h-[120px] items-center justify-center rounded-[14px] bg-gradient-to-br from-[#FAFAFA] via-[#F4F8F5] to-[#EAF5ED] ${className}`}
+      className={`scry-card-art-surface mb-5 flex h-[120px] items-center justify-center rounded-[14px] bg-gradient-to-br from-[#FAFAFA] via-[#F4F8F5] to-[#EAF5ED] ${className}`}
     >
       {children}
     </div>

@@ -13,6 +13,8 @@ import bs58 from 'bs58';
 import { Connection, Transaction } from '@solana/web3.js';
 import { Check, LogOut, ShieldCheck, Wallet, X } from 'lucide-react';
 import { ScryLogo, ScryMascot } from '@scry/ui';
+import { ThemeProvider } from '@/components/providers/ThemeProvider';
+import { DarkAtmosphere } from '@/components/DarkAtmosphere';
 import { clientApiFetch, getStoredToken, setStoredToken } from '@/lib/client-api';
 import { ScryButton } from '@/components/ScryButton';
 import { shortHash, SOLANA_NETWORK } from '@/lib/api';
@@ -367,8 +369,10 @@ export function ScryProviders({ children }: { children: ReactNode }) {
   );
 
   return (
-    <ScryAuthContext.Provider value={value}>
-      {children}
+    <ThemeProvider>
+      <ScryAuthContext.Provider value={value}>
+        <DarkAtmosphere />
+        {children}
 
       {/* Clean White & Green Auth + Solana Wallet Modal */}
       {modalOpen && (
@@ -566,7 +570,8 @@ export function ScryProviders({ children }: { children: ReactNode }) {
           </div>
         </div>
       )}
-    </ScryAuthContext.Provider>
+      </ScryAuthContext.Provider>
+    </ThemeProvider>
   );
 }
 

@@ -538,9 +538,9 @@ export default async function HomePage() {
                     key={asset.id}
                     className="flex flex-col overflow-hidden rounded-[22px] border border-[#E6EAE7] bg-white transition-all duration-300 ease-out hover:-translate-y-1 hover:border-[#B9DFC4] hover:shadow-[0_20px_48px_rgba(13,59,34,0.07)]"
                   >
-                    {/* Soft Blended Radial White-to-Mist Header with Real Token Logo */}
+                    {/* Soft Blended Radial Header with Real Token Logo */}
                     <div
-                      className="flex h-[156px] flex-col items-center justify-center gap-3 px-5"
+                      className="scry-spotlight-art-surface flex h-[156px] flex-col items-center justify-center gap-3 px-5"
                       style={{
                         background:
                           'radial-gradient(circle at 50% 25%, #FFFFFF 0%, #F7FAF8 64%, #EBF5EE 100%)',

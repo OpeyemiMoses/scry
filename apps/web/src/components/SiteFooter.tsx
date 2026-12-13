@@ -1,6 +1,9 @@
+'use client';
+
 import Link from 'next/link';
 import { ScryLogo } from '@scry/ui';
 import { CoinGeckoAttribution } from './CoinGeckoAttribution';
+import { useScryTheme } from './providers/ThemeProvider';
 
 const FOOTER_COLUMNS = [
   {
@@ -38,6 +41,7 @@ const FOOTER_COLUMNS = [
  * wordmark rising cleanly from the bottom edge.
  */
 export function SiteFooter() {
+  const { isDark } = useScryTheme();
   return (
     <footer className="relative overflow-hidden border-t border-[#ECEFEF] bg-white text-[#122119]">
       <div className="scry-container pb-10 pt-16 sm:pt-20">
@@ -45,13 +49,13 @@ export function SiteFooter() {
           {/* Brand Column */}
           <div className="space-y-5">
             <Link href="/" className="inline-flex items-center">
-              <ScryLogo variant="lockup" theme="light" height={32} />
+              <ScryLogo variant="lockup" theme={isDark ? 'dark' : 'light'} height={32} />
             </Link>
             <p className="max-w-[34ch] text-[14.5px] leading-[1.7] text-[#556B5E]">
               See beyond the signal. Independent market research backed by live evidence and verifiable outcomes.
             </p>
             <div className="pt-1">
-              <CoinGeckoAttribution showGeckoTerminal />
+              <CoinGeckoAttribution variant={isDark ? 'dark' : 'light'} showGeckoTerminal />
             </div>
           </div>
 
@@ -125,7 +129,7 @@ export function SiteFooter() {
               fontSize="54"
               letterSpacing="-2.2"
             >
-              <text x="6" y="49" fill="#0D3B22">
+              <text x="6" y="49" fill={isDark ? '#FFFFFF' : '#0D3B22'}>
                 scry
               </text>
             </g>
@@ -136,7 +140,7 @@ export function SiteFooter() {
               fontSize="54"
               letterSpacing="-2.2"
             >
-              <text x="6" y="49" fill="#16A34A">
+              <text x="6" y="49" fill={isDark ? '#4CD63C' : '#16A34A'}>
                 scry
               </text>
             </g>

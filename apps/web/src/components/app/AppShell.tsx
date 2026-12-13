@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { ScryLogo } from '@scry/ui';
 import { useScryAuth } from '@/components/providers/ScryProviders';
+import { useScryTheme } from '@/components/providers/ThemeProvider';
 import { ScryButton } from '@/components/ScryButton';
 import { SkeletonSidebar } from '@/components/ScrySkeleton';
 import { shortHash } from '@/lib/api';
@@ -97,6 +98,7 @@ export function AppShell({
   const pathname = usePathname();
   const router = useRouter();
   const { user, loading: authLoading, walletAddress, openAuthModal, logout } = useScryAuth();
+  const { isDark } = useScryTheme();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -130,7 +132,7 @@ export function AppShell({
               {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
             <Link href="/" className="inline-flex items-center">
-              <ScryLogo variant="lockup" theme="light" height={28} />
+              <ScryLogo variant="lockup" theme={isDark ? 'dark' : 'light'} height={28} />
             </Link>
             <span className="hidden items-center gap-1.5 rounded-full bg-[#F3F8F4] px-3 py-1 text-[11.5px] font-medium text-[#15803D] sm:inline-flex">
               <span className="h-1.5 w-1.5 rounded-full bg-[#4CD63C]" />

@@ -5,6 +5,7 @@ import { ScryLogo } from '@scry/ui';
 import { AssetAvatar } from '@/components/AssetAvatar';
 import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution';
 import { WriteInText } from '@/components/MotionPrimitives';
+import { useScryTheme } from '@/components/providers/ThemeProvider';
 import { formatPct, formatUsd, type LiveDossierDetail, type LiveMarketAsset } from '@/lib/api';
 
 export function HeroSignalVisual({
@@ -14,6 +15,7 @@ export function HeroSignalVisual({
   markets: LiveMarketAsset[];
   featured: LiveDossierDetail | null;
 }) {
+  const { isDark } = useScryTheme();
   const previewAssets = markets.slice(0, 3);
 
   return (
@@ -107,7 +109,7 @@ export function HeroSignalVisual({
           </svg>
 
           <div className="lg:absolute flex h-20 w-20 items-center justify-center rounded-[24px] border border-[#DCE8DF] bg-white shadow-[0_18px_46px_rgba(22,163,74,0.16)]">
-            <ScryLogo variant="mark" height={42} />
+            <ScryLogo variant="mark" theme={isDark ? 'dark' : 'light'} height={42} />
           </div>
 
           <span className="mt-3 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#15803D] lg:mt-2">

@@ -2,8 +2,10 @@
 
 import { ScryMascot } from '@scry/ui';
 import { WriteInText } from '@/components/MotionPrimitives';
+import { useScryTheme } from '@/components/providers/ThemeProvider';
 
 export function VerificationOrbit() {
+  const { isDark } = useScryTheme();
   return (
     <div className="relative mx-auto flex w-full max-w-[460px] flex-col items-center">
       {/* Main Luminous Circular Verification Sphere */}
@@ -17,18 +19,18 @@ export function VerificationOrbit() {
         >
           <defs>
             <radialGradient id="scryOrbitBg" cx="50%" cy="45%" r="55%">
-              <stop offset="0%" stopColor="#FFFFFF" />
-              <stop offset="76%" stopColor="#F9FBFA" />
-              <stop offset="100%" stopColor="#EAF5ED" />
+              <stop offset="0%" stopColor={isDark ? '#15251C' : '#FFFFFF'} />
+              <stop offset="76%" stopColor={isDark ? '#101C15' : '#F9FBFA'} />
+              <stop offset="100%" stopColor={isDark ? '#0B140F' : '#EAF5ED'} />
             </radialGradient>
           </defs>
           <circle cx="180" cy="180" r="164" fill="url(#scryOrbitBg)" />
-          <circle cx="180" cy="180" r="136" stroke="#DCE8DF" strokeWidth="1.2" strokeDasharray="5 6" />
-          <circle cx="180" cy="180" r="96" stroke="#B6DFC2" strokeWidth="1.4" className="scry-orbit-pulse" />
+          <circle cx="180" cy="180" r="136" stroke={isDark ? '#254433' : '#DCE8DF'} strokeWidth="1.2" strokeDasharray="5 6" />
+          <circle cx="180" cy="180" r="96" stroke={isDark ? '#2E6947' : '#B6DFC2'} strokeWidth="1.4" className="scry-orbit-pulse" />
           <circle cx="180" cy="180" r="54" stroke="#4CD63C" strokeWidth="1.6" strokeOpacity="0.65" />
 
-          <ellipse cx="180" cy="180" rx="68" ry="136" stroke="#E2ECE5" strokeWidth="1.1" />
-          <ellipse cx="180" cy="180" rx="136" ry="56" stroke="#E2ECE5" strokeWidth="1.1" />
+          <ellipse cx="180" cy="180" rx="68" ry="136" stroke={isDark ? '#213B2C' : '#E2ECE5'} strokeWidth="1.1" />
+          <ellipse cx="180" cy="180" rx="136" ry="56" stroke={isDark ? '#213B2C' : '#E2ECE5'} strokeWidth="1.1" />
 
           <polygon points="180,156 204,180 180,204 156,180" fill="#0D3B22" />
           <polygon points="180,166 194,180 180,194 166,180" fill="#4CD63C" />

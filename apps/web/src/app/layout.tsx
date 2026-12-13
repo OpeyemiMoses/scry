@@ -25,8 +25,10 @@ const instrumentSerif = Instrument_Serif({
 export const metadata: Metadata = {
   title: 'Scry | See Beyond the Signal',
   description:
-    'Verifiable market intelligence network combining independent analysts, live CoinGecko evidence, and cryptographic Solana commitments.',
+    'Verifiable market intelligence network combining independent analysts, live CoinGecko evidence, and permanent public verification records.',
 };
+
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('scry_theme');if(t==='dark'){document.documentElement.classList.add('dark');document.documentElement.setAttribute('data-theme','dark');}}catch(e){}})();`;
 
 export default function RootLayout({
   children,
@@ -36,9 +38,13 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} ${instrumentSerif.variable}`}
     >
-      <body className="min-h-screen bg-white text-[#16281E] antialiased selection:bg-[#4CD63C]/30 selection:text-[#0D3B22]">
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="min-h-screen bg-white text-[#122119] antialiased selection:bg-[#4CD63C]/30 selection:text-[#0D3B22]">
         <ScryProviders>{children}</ScryProviders>
       </body>
     </html>
