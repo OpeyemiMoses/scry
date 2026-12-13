@@ -1,9 +1,10 @@
 'use client';
 
 import { use, useEffect, useState } from 'react';
-import { AlertTriangle, Bookmark, CheckCircle2, Clock, Target } from 'lucide-react';
+import { AlertTriangle, Bookmark, CheckCircle2, Clock, ExternalLink, Target } from 'lucide-react';
 import { SiteNav } from '@/components/SiteNav';
 import { StatePanel } from '@/components/app/StatePanel';
+import { DiscussionThread, type ThreadComment } from '@/components/DiscussionThread';
 import { ScryButton } from '@/components/ScryButton';
 import { ScryCard } from '@/components/ScryCard';
 import { useScryAuth } from '@/components/providers/ScryProviders';
@@ -27,6 +28,17 @@ interface ForecastDetail {
   } | null;
 }
 
+interface ForecastDispute {
+  id: string;
+  reasonCategory: string;
+  reason: string;
+  status: string;
+  openedAt: string;
+  challengerName?: string;
+  challengerHandle?: string | null;
+  explorerTxUrl?: string | null;
+}
+
 export default function ForecastDetailPage({
   params,
 }: {
@@ -35,25 +47,34 @@ export default function ForecastDetailPage({
   const { id } = use(params);
   const { user, openAuthModal } = useScryAuth();
   const [forecast, setForecast] = useState<ForecastDetail | null>(null);
+  const [comments, setComments] = useState<ThreadComment[]>([]);
+  const [disputes, setDisputes] = useState<ForecastDispute[]>([]);
   const [loading, setLoading] = useState(true);
   const [disputeCategory, setDisputeCategory] = useState('evaluation_methodology');
   const [disputeReason, setDisputeReason] = useState('');
   const [disputeNotice, setDisputeNotice] = useState<string | null>(null);
   const [bookmarked, setBookmarked] = useState(false);
 
-  useEffect(() => {
-    Promise.all([
+  const loadAll = async () => {
+    const [fRes, oRes, cRes, dRes] = await Promise.all([
       clientApiFetch<ForecastDetail>(`/api/v1/forecasts/${id}`),
       clientApiFetch<ForecastDetail['outcome']>(`/api/v1/forecasts/${id}/outcome`),
-    ]).then(([fRes, oRes]) => {
-      if (fRes.ok && fRes.data) {
-        setForecast({
-          ...fRes.data,
-          outcome: oRes.ok ? oRes.data : fRes.data.outcome,
-        });
-      }
-      setLoading(false);
-    });
+      clientApiFetch<ThreadComment[]>(`/api/v1/forecasts/${id}/comments`),
+      clientApiFetch<ForecastDispute[]>(`/api/v1/forecasts/${id}/disputes`),
+    ]);
+    if (fRes.ok && fRes.data) {
+      setForecast({
+        ...fRes.data,
+        outcome: oRes.ok ? oRes.data : fRes.data.outcome,
+      });
+    }
+    if (cRes.ok && Array.isArray(cRes.data)) setComments(cRes.data);
+    if (dRes.ok && Array.isArray(dRes.data)) setDisputes(dRes.data);
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    void loadAll();
   }, [id]);
 
   const handleToggleBookmark = async () => {
@@ -93,9 +114,25 @@ export default function ForecastDetailPage({
     if (res.ok) {
       setDisputeReason('');
       setDisputeNotice('Dispute logged for transparent review without altering the original forecast.');
+      await loadAll();
     } else {
       setDisputeNotice(res.error?.message || 'Unable to submit dispute.');
     }
+  };
+
+  const handleSubmitComment = async (body: string, parentCommentId?: string | null): Promise<boolean> => {
+    const res = await clientApiFetch(`/api/v1/forecasts/${id}/comments`, {
+      method: 'POST',
+      body: JSON.stringify({
+        body,
+        parentCommentId: parentCommentId || undefined,
+      }),
+    });
+    if (res.ok) {
+      await loadAll();
+      return true;
+    }
+    return false;
   };
 
   return (
@@ -109,7 +146,11 @@ export default function ForecastDetailPage({
             mascotState="caution"
             title="Forecast not found"
             description="No public forecast exists with this identifier."
-            action={<ScryButton href="/forecasts" variant="primary" size="sm"><span>All Forecasts</span></ScryButton>}
+            action={
+              <ScryButton href="/forecasts" variant="primary" size="sm">
+                <span>All Forecasts</span>
+              </ScryButton>
+            }
           />
         ) : (
           <>
@@ -172,10 +213,19 @@ export default function ForecastDetailPage({
               )}
             </ScryCard>
 
+            {/* Forecast Discussion & Nested Replies */}
+            <DiscussionThread
+              title="Forecast Discussion"
+              placeholder="Share your view, counter-thesis, or evidence on this forecast..."
+              comments={comments}
+              onSubmitComment={handleSubmitComment}
+            />
+
+            {/* Formal Evidence / Outcome Dispute Panel */}
             <ScryCard hoverable={false}>
               <div className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-[#9A6712]">
                 <AlertTriangle className="h-4 w-4" />
-                <span>Challenge Evidence or Outcome Calculation</span>
+                <span>Challenge Evidence or Outcome Calculation ({disputes.length})</span>
               </div>
               <form onSubmit={handleDispute} className="mt-4 flex flex-col gap-3 sm:flex-row">
                 <select
@@ -201,6 +251,49 @@ export default function ForecastDetailPage({
                 </ScryButton>
               </form>
               {disputeNotice && <p className="mt-3 text-[12.5px] text-[#15803D]">{disputeNotice}</p>}
+
+              {disputes.length > 0 && (
+                <div className="mt-5 space-y-2.5">
+                  {disputes.map((d) => (
+                    <div
+                      key={d.id}
+                      className="rounded-[14px] border border-[#E7D4AF] bg-[#FDF6E7]/65 p-3.5 text-[13px]"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-[#6B4B14]">
+                            {d.challengerName || 'Researcher'}
+                          </span>
+                          {d.challengerHandle && (
+                            <span className="font-mono text-[#9A6712]">@{d.challengerHandle}</span>
+                          )}
+                          <span className="rounded bg-white px-2 py-0.5 font-mono text-[10px] uppercase text-[#9A6712]">
+                            {d.reasonCategory.replace(/_/g, ' ')}
+                          </span>
+                        </div>
+                        <span className="font-mono text-[10.5px] uppercase text-[#9A6712]">
+                          {d.status}
+                        </span>
+                      </div>
+                      <p className="mt-1.5 text-[#5E4212]">{d.reason}</p>
+                      <div className="mt-2 flex items-center justify-between text-[11px] text-[#9A6712]">
+                        <span>Opened {new Date(d.openedAt).toLocaleString()}</span>
+                        {d.explorerTxUrl && (
+                          <a
+                            href={d.explorerTxUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 font-semibold hover:underline"
+                          >
+                            <span>Solana Record</span>
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </ScryCard>
           </>
         )}

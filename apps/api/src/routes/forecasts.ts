@@ -13,6 +13,7 @@ import {
   eq,
   and,
   or,
+  asc,
   desc,
   forecasts,
   forecastVersions,
@@ -20,6 +21,9 @@ import {
   forecastEvaluations,
   forecastOutcomes,
   forecastDisputes,
+  discussionThreads,
+  comments,
+  userProfiles,
   evidenceSnapshots,
   chainRecords,
   transactionRecords,
@@ -365,6 +369,113 @@ export async function registerForecastRoutes(
       data: {
         ...dispute,
         explorerTxUrl: txSignature ? getExplorerTxUrl(txSignature) : null,
+      },
+    });
+  });
+
+  app.get('/api/v1/forecasts/:id/disputes', async (req) => {
+    const { id } = req.params as { id: string };
+    const rows = await db
+      .select()
+      .from(forecastDisputes)
+      .where(eq(forecastDisputes.forecastId, id))
+      .orderBy(desc(forecastDisputes.openedAt));
+    const enriched = await Promise.all(
+      rows.map(async (d) => {
+        const [p] = await db
+          .select({ displayName: userProfiles.displayName, handle: userProfiles.handle })
+          .from(userProfiles)
+          .where(eq(userProfiles.userId, d.challengerUserId));
+        return {
+          ...d,
+          challengerName: p?.displayName ?? 'Researcher',
+          challengerHandle: p?.handle ?? null,
+          explorerTxUrl: d.txSignature ? getExplorerTxUrl(d.txSignature) : null,
+        };
+      })
+    );
+    return { ok: true, data: enriched };
+  });
+
+  app.get('/api/v1/forecasts/:id/comments', async (req) => {
+    const { id } = req.params as { id: string };
+    const [thread] = await db
+      .select()
+      .from(discussionThreads)
+      .where(and(eq(discussionThreads.targetType, 'forecast'), eq(discussionThreads.targetId, id)))
+      .limit(1);
+    if (!thread) return { ok: true, data: [] };
+
+    const rows = await db
+      .select()
+      .from(comments)
+      .where(eq(comments.threadId, thread.id))
+      .orderBy(asc(comments.createdAt));
+
+    const enriched = await Promise.all(
+      rows.map(async (c) => {
+        const [p] = await db
+          .select({ displayName: userProfiles.displayName, handle: userProfiles.handle })
+          .from(userProfiles)
+          .where(eq(userProfiles.userId, c.authorUserId));
+        return {
+          ...c,
+          authorName: p?.displayName ?? 'Researcher',
+          authorHandle: p?.handle ?? null,
+        };
+      })
+    );
+    return { ok: true, data: enriched };
+  });
+
+  app.post('/api/v1/forecasts/:id/comments', { preHandler: requireAuth }, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const body = (req.body || {}) as { body?: string; parentCommentId?: string | null };
+    if (!body.body || body.body.trim().length < 2) {
+      throw new ValidationError('Comment body is required');
+    }
+    const [fc] = await db.select().from(forecasts).where(eq(forecasts.id, id));
+    if (!fc) throw new NotFoundError('Forecast', id);
+
+    let [thread] = await db
+      .select()
+      .from(discussionThreads)
+      .where(and(eq(discussionThreads.targetType, 'forecast'), eq(discussionThreads.targetId, id)))
+      .limit(1);
+
+    if (!thread) {
+      [thread] = await db
+        .insert(discussionThreads)
+        .values({
+          targetType: 'forecast',
+          targetId: id,
+          title: fc.subject.slice(0, 180),
+          authorUserId: fc.authorUserId,
+        })
+        .returning();
+    }
+
+    const [created] = await db
+      .insert(comments)
+      .values({
+        threadId: thread!.id,
+        authorUserId: req.auth!.userId,
+        parentCommentId: body.parentCommentId || null,
+        body: body.body.trim(),
+      })
+      .returning();
+
+    const [p] = await db
+      .select({ displayName: userProfiles.displayName, handle: userProfiles.handle })
+      .from(userProfiles)
+      .where(eq(userProfiles.userId, req.auth!.userId));
+
+    return reply.status(201).send({
+      ok: true,
+      data: {
+        ...created,
+        authorName: p?.displayName ?? 'Researcher',
+        authorHandle: p?.handle ?? null,
       },
     });
   });

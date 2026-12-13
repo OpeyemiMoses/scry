@@ -9,7 +9,6 @@ import {
   Check,
   CheckCircle2,
   ExternalLink,
-  MessageSquare,
   Share2,
   ShieldCheck,
   ThumbsUp,
@@ -23,6 +22,7 @@ import { AssetAvatar } from '@/components/AssetAvatar';
 import { ScryButton } from '@/components/ScryButton';
 import { ScryCard } from '@/components/ScryCard';
 import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution';
+import { DiscussionThread, type ThreadComment } from '@/components/DiscussionThread';
 import { PublishDossierBanner } from '@/components/PublishDossierBanner';
 import { useScryAuth } from '@/components/providers/ScryProviders';
 import { clientApiFetch } from '@/lib/client-api';
@@ -49,13 +49,7 @@ interface ExtendedDossier extends LiveDossierDetail {
     sourceEndpoint?: string;
     retrievalTimestamp?: string;
   }>;
-  comments?: Array<{
-    id: string;
-    body: string;
-    authorName?: string;
-    authorHandle?: string | null;
-    createdAt: string;
-  }>;
+  comments?: ThreadComment[];
 }
 
 export default function PublicDossierPage({
@@ -68,8 +62,6 @@ export default function PublicDossierPage({
   const [dossier, setDossier] = useState<ExtendedDossier | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [commentBody, setCommentBody] = useState('');
-  const [posting, setPosting] = useState(false);
   const [bookmarked, setBookmarked] = useState(false);
   const [endorsed, setEndorsed] = useState(false);
   const [endorseCount, setEndorseCount] = useState(0);
@@ -151,23 +143,19 @@ export default function PublicDossierPage({
     }
   };
 
-  const handleComment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!user) {
-      openAuthModal('wallet');
-      return;
-    }
-    if (!commentBody.trim()) return;
-    setPosting(true);
+  const handleSubmitComment = async (body: string, parentCommentId?: string | null): Promise<boolean> => {
     const res = await clientApiFetch(`/api/v1/dossiers/${id}/comments`, {
       method: 'POST',
-      body: JSON.stringify({ body: commentBody.trim() }),
+      body: JSON.stringify({
+        body,
+        parentCommentId: parentCommentId || undefined,
+      }),
     });
     if (res.ok) {
-      setCommentBody('');
       await loadDossier();
+      return true;
     }
-    setPosting(false);
+    return false;
   };
 
   const commitment = dossier?.commitments?.[0];
@@ -441,44 +429,12 @@ export default function PublicDossierPage({
               </ScryCard>
             </div>
 
-            <ScryCard hoverable={false}>
-              <div className="flex items-center gap-2 text-[16px] font-semibold text-[#0D3B22]">
-                <MessageSquare className="h-4 w-4 text-[#16A34A]" />
-                <span>Peer Review &amp; Discussion ({dossier.comments?.length || 0})</span>
-              </div>
-
-              <form onSubmit={handleComment} className="mt-4 flex flex-col gap-3 sm:flex-row">
-                <input
-                  type="text"
-                  value={commentBody}
-                  onChange={(e) => setCommentBody(e.target.value)}
-                  placeholder="Challenge an assumption or add supporting evidence..."
-                  className="flex-1 rounded-[14px] border border-[#E6EAE7] bg-[#F8F9F8] px-4 py-2.5 text-[13.5px] focus:border-[#16A34A] focus:bg-white focus:outline-none"
-                />
-                <ScryButton type="submit" variant="primary" size="sm" className="rounded-[14px]">
-                  <span>{posting ? 'Posting...' : 'Post Comment'}</span>
-                </ScryButton>
-              </form>
-
-              {dossier.comments && dossier.comments.length > 0 && (
-                <div className="mt-5 space-y-3">
-                  {dossier.comments.map((c) => (
-                    <div key={c.id} className="rounded-[14px] border border-[#ECEFEF] p-3.5 text-[13.5px]">
-                      <div className="mb-1 flex items-center gap-2 text-[12px]">
-                        <span className="font-semibold text-[#0D3B22]">{c.authorName || 'Researcher'}</span>
-                        {c.authorHandle && (
-                          <span className="font-mono text-[11px] text-[#7B8F83]">@{c.authorHandle}</span>
-                        )}
-                      </div>
-                      <div className="text-[#122119]">{c.body}</div>
-                      <div className="mt-1.5 text-[11px] text-[#7B8F83]">
-                        {new Date(c.createdAt).toLocaleString()}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </ScryCard>
+            <DiscussionThread
+              title="Peer Review & Discussion"
+              placeholder="Challenge an assumption or add supporting evidence..."
+              comments={dossier.comments || []}
+              onSubmitComment={handleSubmitComment}
+            />
           </>
         )}
       </main>
