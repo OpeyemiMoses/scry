@@ -190,7 +190,7 @@ export function DashboardClient() {
                     <span>Start Research Inquiry</span>
                   </ScryButton>
                   <ScryButton
-                    href="/verify/5b1330b5-4495-4250-95ec-e5847efdaf8b"
+                    href={dossiers[0] ? `/verify/${dossiers[0].id}` : '/dossiers'}
                     variant="secondary"
                     size="sm"
                   >
@@ -674,7 +674,7 @@ export function DashboardClient() {
                 </p>
                 <div className="mt-4">
                   <Link
-                    href="/verify/5b1330b5-4495-4250-95ec-e5847efdaf8b"
+                    href={dossiers[0] ? `/verify/${dossiers[0].id}` : '/dossiers'}
                     className="scry-underline-draw inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#69E64C] hover:text-white"
                   >
                     <span>Inspect a verified record</span>

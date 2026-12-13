@@ -256,7 +256,7 @@ export default async function HomePage() {
                     href={
                       featured
                         ? `/verify/${featured.id}`
-                        : '/verify/5b1330b5-4495-4250-95ec-e5847efdaf8b'
+                        : '/dossiers'
                     }
                     variant="primary"
                   >
@@ -644,7 +644,7 @@ export default async function HomePage() {
                     href={
                       featured
                         ? `/verify/${featured.id}`
-                        : '/verify/5b1330b5-4495-4250-95ec-e5847efdaf8b'
+                        : '/dossiers'
                     }
                     variant="primary"
                   >
@@ -779,7 +779,7 @@ export default async function HomePage() {
                   href={
                     featured
                       ? `/verify/${featured.id}`
-                      : '/verify/5b1330b5-4495-4250-95ec-e5847efdaf8b'
+                      : '/dossiers'
                   }
                   variant="secondary-on-dark"
                 >

@@ -36,7 +36,7 @@ const LINEUP: Array<{
     goggles: true,
     label: 'Verifier',
     caption: 'Record confirmed',
-    href: '/verify/5b1330b5-4495-4250-95ec-e5847efdaf8b',
+    href: '/dossiers',
   },
   {
     state: 'excited',
