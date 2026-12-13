@@ -219,7 +219,7 @@ export async function registerResearchRoutes(
       const sentIds = new Set<string>();
       for (const ev of initialEvents) {
         sentIds.add(ev.id);
-        reply.raw.write(`id: ${ev.id}\nevent: ${ev.eventType}\ndata: ${JSON.stringify(ev)}\n\n`);
+        reply.raw.write(`id: ${ev.id}\ndata: ${JSON.stringify(ev)}\n\n`);
       }
 
       if (run.status === 'completed' || run.status === 'failed') {
@@ -252,7 +252,7 @@ export async function registerResearchRoutes(
           for (const ev of latestEvents) {
             if (!sentIds.has(ev.id)) {
               sentIds.add(ev.id);
-              reply.raw.write(`id: ${ev.id}\nevent: ${ev.eventType}\ndata: ${JSON.stringify(ev)}\n\n`);
+              reply.raw.write(`id: ${ev.id}\ndata: ${JSON.stringify(ev)}\n\n`);
             }
           }
           const [latestRun] = await db.select({ status: researchRuns.status }).from(researchRuns).where(eq(researchRuns.id, id));

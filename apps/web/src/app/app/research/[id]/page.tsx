@@ -98,15 +98,25 @@ export default function ResearchExecutionPage({
 
   useEffect(() => {
     let active = true;
+    let finished = false;
 
     async function fetchRunState() {
-      const [runRes, subRes, verdictRes] = await Promise.all([
+      const [runRes, eventsRes, subRes, verdictRes] = await Promise.all([
         clientApiFetch<RunDetail>(`/api/v1/research/runs/${id}`),
+        clientApiFetch<RunEvent[]>(`/api/v1/research/runs/${id}/events`),
         clientApiFetch<AnalystSubmission[]>(`/api/v1/research/runs/${id}/analysts`),
         clientApiFetch<JudgeVerdict>(`/api/v1/research/runs/${id}/verdict`),
       ]);
       if (!active) return;
-      if (runRes.ok && runRes.data) setRun(runRes.data);
+      if (runRes.ok && runRes.data) {
+        setRun(runRes.data);
+        if (runRes.data.status === 'completed' || runRes.data.status === 'failed') {
+          finished = true;
+        }
+      }
+      if (eventsRes.ok && Array.isArray(eventsRes.data)) {
+        setEvents(eventsRes.data);
+      }
       if (subRes.ok && Array.isArray(subRes.data)) setSubmissions(subRes.data);
       if (verdictRes.ok && verdictRes.data) setVerdict(verdictRes.data);
     }
@@ -125,7 +135,8 @@ export default function ResearchExecutionPage({
         if (
           parsed.eventType === 'dossier_prepared' ||
           parsed.eventType === 'run_completed' ||
-          parsed.eventType === 'verdict_produced'
+          parsed.eventType === 'verdict_produced' ||
+          parsed.eventType === 'stage_completed'
         ) {
           void fetchRunState();
         }
@@ -135,8 +146,13 @@ export default function ResearchExecutionPage({
     };
 
     const interval = setInterval(() => {
+      if (finished) {
+        clearInterval(interval);
+        es.close();
+        return;
+      }
       void fetchRunState();
-    }, 3500);
+    }, 3000);
 
     return () => {
       active = false;
@@ -480,22 +496,34 @@ export default function ResearchExecutionPage({
       )}
 
       {/* Live Progress Timeline + Independent Specialist Submissions */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[0.85fr_1.15fr]">
-        <ScryCard hoverable={false}>
-          <h3 className="text-[16px] font-semibold text-[#0D3B22]">Live Research Timeline</h3>
-          <ol className="mt-4 space-y-3">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[0.85fr_1.15fr]">
+        <ScryCard hoverable={false} className="lg:sticky lg:top-24">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-[16px] font-semibold text-[#0D3B22]">Live Research Timeline</h3>
+            {run?.status === 'completed' && (
+              <span className="rounded-md bg-[#EAF8EE] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#15803D]">
+                Completed
+              </span>
+            )}
+          </div>
+          <ol className="mt-4 space-y-3.5">
             {events.length > 0 ? (
               events.map((ev, idx) => (
                 <li key={ev.id || idx} className="flex items-start gap-3 text-[13px]">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#16A34A]" />
-                  <div>
+                  <div className="min-w-0">
                     <div className="font-mono text-[10.5px] font-semibold uppercase text-[#15803D]">
-                      {ev.eventType.replace(/_/g, ' ')}
+                      {(ev.eventType || 'update').replace(/_/g, ' ')}
                     </div>
-                    <div className="text-[#4A6456]">{ev.message}</div>
+                    <div className="mt-0.5 leading-relaxed text-[#4A6456]">{ev.message}</div>
                   </div>
                 </li>
               ))
+            ) : run?.status === 'completed' ? (
+              <li className="flex items-center gap-2 text-[13px] text-[#15803D]">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#16A34A]" />
+                <span>Research run completed and dossier synthesized.</span>
+              </li>
             ) : (
               <li className="flex items-center gap-2 text-[13px] text-[#5A7063]">
                 <Clock className="h-4 w-4 text-[#16A34A]" />

@@ -146,6 +146,13 @@ export class EvidenceCollector {
       });
     }
 
+    let resolvedContractAddress = params.primaryAsset.contractAddress;
+    let resolvedOnchainNetwork = network;
+    if (!resolvedContractAddress && params.primaryAsset.coingeckoId === 'solana') {
+      resolvedContractAddress = 'So11111111111111111111111111111111111111112';
+      resolvedOnchainNetwork = 'solana';
+    }
+
     // 2. Primary CoinGecko Coin Overview & Historical OHLC
     if (params.primaryAsset.coingeckoId) {
       const coinId = params.primaryAsset.coingeckoId;
@@ -177,6 +184,19 @@ export class EvidenceCollector {
         await safeCollect('coin_market_overview', async () => {
           const res = await this.cg.getCoinDetail(coinId);
           const d = res.data;
+          const platforms = (d.platforms as Record<string, string | undefined> | undefined) ?? {};
+          if (!resolvedContractAddress) {
+            if (platforms.solana) {
+              resolvedContractAddress = platforms.solana;
+              resolvedOnchainNetwork = 'solana';
+            } else if (platforms.base) {
+              resolvedContractAddress = platforms.base;
+              resolvedOnchainNetwork = 'base';
+            } else if (platforms.ethereum) {
+              resolvedContractAddress = platforms.ethereum;
+              resolvedOnchainNetwork = 'eth';
+            }
+          }
           const md = (d.market_data as Record<string, unknown> | undefined) ?? {};
           const usd = (k: string) => (md[k] as Record<string, number> | undefined)?.usd ?? null;
           pushItem(res, coinId, 'spot', {
@@ -230,13 +250,14 @@ export class EvidenceCollector {
     }
 
     // 3. Onchain Token Intelligence (Security, GT Score, Holders, Pools, OHLCV)
-    if (params.primaryAsset.contractAddress && !params.isHistoricalReplay) {
-      const addr = params.primaryAsset.contractAddress;
+    if (resolvedContractAddress && !params.isHistoricalReplay) {
+      const addr = resolvedContractAddress;
+      const onchainNet = resolvedOnchainNetwork;
 
       await safeCollect('onchain_token_info_security', async () => {
-        const res = await this.cg.getOnchainTokenInfo(network, addr);
+        const res = await this.cg.getOnchainTokenInfo(onchainNet, addr);
         const attrs = ((res.data as { data?: { attributes?: Record<string, unknown> } }).data?.attributes) ?? {};
-        pushItem(res, `${network}:${addr}`, 'spot', {
+        pushItem(res, `${onchainNet}:${addr}`, 'spot', {
           kind: 'onchain_token_security_and_info',
           address: attrs.address ?? addr,
           name: attrs.name ?? params.primaryAsset.name,
@@ -253,10 +274,10 @@ export class EvidenceCollector {
       });
 
       await safeCollect('onchain_token_pools', async () => {
-        const res = await this.cg.getOnchainTokenPools(network, addr, 1);
+        const res = await this.cg.getOnchainTokenPools(onchainNet, addr, 1);
         const pools = ((res.data as { data?: Array<{ id: string; attributes: Record<string, unknown> }> }).data ?? []).slice(0, 6);
         const totalReserveUsd = pools.reduce((sum, p) => sum + Number(p.attributes.reserve_in_usd || 0), 0);
-        pushItem(res, `${network}:${addr}`, 'spot', {
+        pushItem(res, `${onchainNet}:${addr}`, 'spot', {
           kind: 'onchain_dex_pools',
           poolCountSampled: pools.length,
           topPoolsCombinedReserveUsd: Number(totalReserveUsd.toFixed(2)),
@@ -274,10 +295,10 @@ export class EvidenceCollector {
       });
 
       await safeCollect('onchain_top_holders', async () => {
-        const res = await this.cg.getOnchainTokenTopHolders(network, addr);
+        const res = await this.cg.getOnchainTokenTopHolders(onchainNet, addr);
         const attrs = ((res.data as { data?: { attributes?: Record<string, unknown> } }).data?.attributes) ?? {};
         const holders = ((attrs.holders as Array<Record<string, unknown>> | undefined) ?? []).slice(0, 10);
-        pushItem(res, `${network}:${addr}`, 'spot', {
+        pushItem(res, `${onchainNet}:${addr}`, 'spot', {
           kind: 'onchain_top_holders',
           lastUpdatedAt: attrs.last_updated_at ?? null,
           top10Holders: holders,
@@ -285,9 +306,9 @@ export class EvidenceCollector {
       });
 
       await safeCollect('onchain_token_ohlcv', async () => {
-        const res = await this.cg.getOnchainTokenOhlcv(network, addr, 'day', 14);
+        const res = await this.cg.getOnchainTokenOhlcv(onchainNet, addr, 'day', 14);
         const list = ((res.data as { data?: { attributes?: { ohlcv_list?: number[][] } } }).data?.attributes?.ohlcv_list) ?? [];
-        pushItem(res, `${network}:${addr}`, 'day', {
+        pushItem(res, `${onchainNet}:${addr}`, 'day', {
           kind: 'onchain_token_ohlcv_14d',
           candleCount: list.length,
           candles: list.slice(0, 14),
