@@ -1,0 +1,17 @@
+<svg width="144" height="64" viewBox="0 0 144 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <mask id="scry-wordmark-slice">
+      <rect x="0" y="0" width="144" height="64" fill="white" />
+      <polygon points="0,48 128,12 129,15.6 1,51.6" fill="black" />
+    </mask>
+    <clipPath id="scry-wordmark-r">
+      <polygon points="78,6 104,6 104,22 78,29" />
+    </clipPath>
+  </defs>
+  <g mask="url(#scry-wordmark-slice)" font-family="Geist, ui-sans-serif, system-ui, -apple-system, sans-serif" font-weight="700" font-size="54" letter-spacing="-2.2">
+    <text x="6" y="49" fill="#0D3B22">scry</text>
+  </g>
+  <g clip-path="url(#scry-wordmark-r)" font-family="Geist, ui-sans-serif, system-ui, -apple-system, sans-serif" font-weight="700" font-size="54" letter-spacing="-2.2">
+    <text x="6" y="49" fill="#4CD63C">scry</text>
+  </g>
+</svg>

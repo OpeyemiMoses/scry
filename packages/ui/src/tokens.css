@@ -1,0 +1,34 @@
+:root {
+  /* Light-first White & Green Surfaces */
+  --scry-surface: #FFFFFF;
+  --scry-surface-muted: #F5F9F5;
+  --scry-surface-accent: #E8F5EB;
+  --scry-border: #D6E4DA;
+
+  /* Brand Greens */
+  --scry-signal: #4CD63C;
+  --scry-emerald: #16A34A;
+  --scry-emerald-hover: #12853C;
+  --scry-forest: #0D3B22;
+  --scry-pine: #092416;
+  --scry-dark-border: #244A34;
+
+  /* Typography */
+  --scry-ink: #16281E;
+  --scry-ink-secondary: #5A7063;
+  --scry-ink-muted: #869A8E;
+
+  /* Semantic Status */
+  --scry-verified: #15803D;
+  --scry-verified-bg: #EAF8EE;
+  --scry-amber: #D9A85B;
+  --scry-amber-ink: #9A6712;
+  --scry-amber-bg: #FDF6E7;
+  --scry-red: #D66C68;
+  --scry-red-ink: #B63B37;
+  --scry-red-bg: #FDEEEE;
+}
+
+.scry-tabular {
+  font-variant-numeric: tabular-nums;
+}

@@ -1,0 +1,24 @@
+<svg width="240" height="80" viewBox="0 0 240 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <mask id="scry-slice-light">
+      <rect x="0" y="0" width="240" height="80" fill="white" />
+      <polygon points="78,56 206,20 207,23.6 79,59.6" fill="black" />
+    </mask>
+    <clipPath id="scry-r-accent-light">
+      <polygon points="158,14 184,14 184,30 158,37" />
+    </clipPath>
+  </defs>
+  <g transform="translate(4, 4)">
+    <path d="M 12 4 L 60 17 L 60 64 L 12 51 Z" fill="none" stroke="#16A34A" stroke-width="8.2" stroke-linejoin="miter" />
+    <path d="M 12 17 L 52 6 L 52 53 L 12 64 Z" fill="none" stroke="#4CD63C" stroke-width="8.2" stroke-linejoin="miter" />
+    <rect x="8" y="12.5" width="8.8" height="8.8" fill="#FFFFFF" />
+    <rect x="47.5" y="47.5" width="8.8" height="8.8" fill="#FFFFFF" />
+    <polygon points="33,24 43,34 33,44 23,34" fill="#0D3B22" />
+  </g>
+  <g mask="url(#scry-slice-light)" font-family="Geist, ui-sans-serif, system-ui, -apple-system, sans-serif" font-weight="700" font-size="54" letter-spacing="-2.2">
+    <text x="84" y="57" fill="#0D3B22">scry</text>
+  </g>
+  <g clip-path="url(#scry-r-accent-light)" font-family="Geist, ui-sans-serif, system-ui, -apple-system, sans-serif" font-weight="700" font-size="54" letter-spacing="-2.2">
+    <text x="84" y="57" fill="#4CD63C">scry</text>
+  </g>
+</svg>
