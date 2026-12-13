@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Bell,
   Check,
+  ChevronDown,
   Coins,
   Copy,
   ExternalLink,
@@ -60,7 +61,19 @@ export default function AppSettingsPage() {
   const [exporting, setExporting] = useState(false);
   const [creatingWallet, setCreatingWallet] = useState(false);
   const [fundingGas, setFundingGas] = useState(false);
+  const [themeDropdownOpen, setThemeDropdownOpen] = useState(false);
+  const themeDropdownRef = useRef<HTMLDivElement | null>(null);
   const [walletStatus, setWalletStatus] = useState<string | null>(null);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (themeDropdownRef.current && !themeDropdownRef.current.contains(e.target as Node)) {
+        setThemeDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
   const [walletError, setWalletError] = useState<string | null>(null);
   const [prefs, setPrefs] = useState<NotifPrefs>({
     inAppEnabled: true,
@@ -166,60 +179,109 @@ export default function AppSettingsPage() {
       {/* Strictly show zero settings controls (not even theme switch) when not signed in */}
       {authenticated ? (
         <div className="max-w-[700px] space-y-6">
-          {/* Appearance & Theme Card */}
+          {/* Appearance & Theme Dropdown Card */}
           <ScryCard hoverable={false} className="space-y-4">
-            <div className="flex items-center justify-between border-b border-[#F0F2F1] pb-4">
+            <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
                 <h2 className="text-[17px] font-semibold text-[#0D3B22]">Appearance</h2>
                 <p className="mt-0.5 text-[13px] text-[#556B5E]">
-                  Switch between Pure White Light mode and Obsidian Dark mode with floating particles and cursor illumination.
+                  Choose between Pure White Light mode and Obsidian Dark mode with floating particles and cursor light.
                 </p>
               </div>
-            </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <button
-                type="button"
-                onClick={() => setTheme('light')}
-                className={`flex cursor-pointer items-start gap-3.5 rounded-[16px] border p-4 text-left transition-all duration-200 ${
-                  theme === 'light'
-                    ? 'border-[#16A34A] bg-[#EAF8EE]'
-                    : 'border-[#E6EAE7] bg-white hover:border-[#B9DFC4]'
-                }`}
-              >
-                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-[#16A34A] shadow-sm">
-                  <Sun className="h-4 w-4" />
-                </span>
-                <div>
-                  <div className="text-[14px] font-semibold text-[#0D3B22]">Light Mode</div>
-                  <div className="mt-0.5 text-[12px] text-[#556B5E]">
-                    Crisp pure white canvas with emerald accents.
-                  </div>
-                </div>
-              </button>
+              <div ref={themeDropdownRef} className="relative min-w-[230px]">
+                <button
+                  type="button"
+                  onClick={() => setThemeDropdownOpen((v) => !v)}
+                  aria-expanded={themeDropdownOpen}
+                  aria-haspopup="listbox"
+                  className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-[14px] border border-[#E6EAE7] bg-white px-3.5 py-2.5 text-left transition-colors hover:border-[#16A34A]"
+                >
+                  <span className="flex items-center gap-2.5">
+                    {theme === 'light' ? (
+                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#EAF8EE] text-[#16A34A]">
+                        <Sun className="h-4 w-4" />
+                      </span>
+                    ) : (
+                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#0D3B22] text-[#69E64C]">
+                        <Moon className="h-4 w-4" />
+                      </span>
+                    )}
+                    <span className="text-[13.5px] font-semibold text-[#0D3B22]">
+                      {theme === 'light' ? 'Light Mode' : 'Dark Mode'}
+                    </span>
+                  </span>
+                  <ChevronDown
+                    className={`h-4 w-4 text-[#64786C] transition-transform duration-200 ${
+                      themeDropdownOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
 
-              <button
-                type="button"
-                onClick={() => setTheme('dark')}
-                className={`flex cursor-pointer items-start gap-3.5 rounded-[16px] border p-4 text-left transition-all duration-200 ${
-                  theme === 'dark'
-                    ? 'border-[#4CD63C] bg-[#15281D]'
-                    : 'border-[#E6EAE7] bg-white hover:border-[#B9DFC4]'
-                }`}
-              >
-                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0D3B22] text-[#69E64C] shadow-sm">
-                  <Moon className="h-4 w-4" />
-                </span>
-                <div>
-                  <div className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-[#0D3B22]">
-                    <span>Dark Mode</span>
-                    <Sparkles className="h-3.5 w-3.5 text-[#4CD63C]" />
+                {themeDropdownOpen && (
+                  <div
+                    role="listbox"
+                    className="absolute right-0 top-[calc(100%+6px)] z-30 w-[290px] overflow-hidden rounded-[16px] border border-[#DCE5DF] bg-white p-1.5 shadow-[0_18px_48px_rgba(13,59,34,0.14)]"
+                  >
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={theme === 'light'}
+                      onClick={() => {
+                        setTheme('light');
+                        setThemeDropdownOpen(false);
+                      }}
+                      className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-[12px] p-2.5 text-left transition-colors ${
+                        theme === 'light' ? 'bg-[#EAF8EE]' : 'hover:bg-[#F8F9F8]'
+                      }`}
+                    >
+                      <span className="flex items-center gap-3">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#E6EAE7] bg-white text-[#16A34A]">
+                          <Sun className="h-4 w-4" />
+                        </span>
+                        <span>
+                          <span className="block text-[13.5px] font-semibold text-[#0D3B22]">
+                            Light Mode
+                          </span>
+                          <span className="block text-[11.5px] text-[#556B5E]">
+                            Pure white canvas with emerald accents
+                          </span>
+                        </span>
+                      </span>
+                      {theme === 'light' && <Check className="h-4 w-4 shrink-0 text-[#16A34A]" />}
+                    </button>
+
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={theme === 'dark'}
+                      onClick={() => {
+                        setTheme('dark');
+                        setThemeDropdownOpen(false);
+                      }}
+                      className={`mt-1 flex w-full cursor-pointer items-center justify-between gap-3 rounded-[12px] p-2.5 text-left transition-colors ${
+                        theme === 'dark' ? 'bg-[#15281D]' : 'hover:bg-[#F8F9F8]'
+                      }`}
+                    >
+                      <span className="flex items-center gap-3">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0D3B22] text-[#69E64C]">
+                          <Moon className="h-4 w-4" />
+                        </span>
+                        <span>
+                          <span className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[#0D3B22]">
+                            <span>Dark Mode</span>
+                            <Sparkles className="h-3.5 w-3.5 text-[#4CD63C]" />
+                          </span>
+                          <span className="block text-[11.5px] text-[#556B5E]">
+                            Obsidian surfaces, particles, cursor light
+                          </span>
+                        </span>
+                      </span>
+                      {theme === 'dark' && <Check className="h-4 w-4 shrink-0 text-[#4CD63C]" />}
+                    </button>
                   </div>
-                  <div className="mt-0.5 text-[12px] text-[#556B5E]">
-                    Obsidian forest surfaces, floating particles, and soft cursor light.
-                  </div>
-                </div>
-              </button>
+                )}
+              </div>
             </div>
           </ScryCard>
 

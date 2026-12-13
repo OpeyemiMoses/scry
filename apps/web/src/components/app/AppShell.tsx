@@ -29,6 +29,7 @@ import {
   ShieldCheck,
   Star,
   Target,
+  Trophy,
   UserCheck,
   Users,
   X,
@@ -65,6 +66,7 @@ const APP_NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'Markets', href: '/app/markets', icon: LineChart },
       { label: 'Discover', href: '/app/discover', icon: Compass },
+      { label: 'Rankings', href: '/app/rankings', icon: Trophy },
       { label: 'Watchlists', href: '/app/watchlists', icon: Star },
       { label: 'Alerts', href: '/app/monitoring', icon: Activity },
       { label: 'Bookmarks', href: '/app/bookmarks', icon: Bookmark },
