@@ -10,7 +10,14 @@ Market opinions are everywhere. Accountable intelligence is not. Analysts share 
 
 Scry turns market research into an inspectable, testable, and verifiable process. Every inquiry starts by freezing live market data from CoinGecko into a canonical snapshot (`packages/evidence/src/index.ts`). Multiple independent specialist analysts examine that exact snapshot separately without seeing each other's conclusions (`packages/research/src/index.ts`). A structured Decision Engine audits factual claims against frozen evidence IDs, surfaces disagreements and invalidation rules, and assembles a readable Research Dossier. When the author chooses to publish, they approve a compact cryptographic commitment on Solana (`programs/scry/src/lib.rs`), and published forecasts are later graded automatically against real CoinGecko outcomes to build transparent, calibration-aware track records (`packages/evaluation/src/index.ts`, `packages/reputation/src/index.ts`).
 
-Built on **Solana Devnet** and powered by the **CoinGecko API** for the **Superteam x CoinGecko Long Tail Hackathon (AI Agents Track)**:
+Built on **Solana Devnet** and powered by the **CoinGecko API** for the **[Superteam x CoinGecko Long Tail Hackathon](https://superteam.fun/earn/hackathon/long-tail/)** (AI Agents Track).
+
+- **Live App:** **https://scry.devhub.forum** (sign in with Email, Google, or a Solana wallet via Privy, or browse as a Guest)
+- **Live API:** **https://scry-api-production.up.railway.app/health**
+- **Solana Devnet Program:** [`CGjG8LVawxkN6bQpu9e1tMNirdKasqBDcgqQ8W4rzrMF`](https://explorer.solana.com/address/CGjG8LVawxkN6bQpu9e1tMNirdKasqBDcgqQ8W4rzrMF?cluster=devnet)
+- **Help & Docs:** **https://scry.devhub.forum/docs** | **How to Use:** **https://scry.devhub.forum/guide**
+
+Key capabilities live in production:
 
 - **Live CoinGecko & GeckoTerminal Intelligence** covering 15,000+ crypto assets, historical OHLC/OHLCV charts, global metrics, trending Solana DEX pools, token security telemetry, holder distribution, wallet balances/PnL, and RWAs (`packages/market-data/src/coingecko.ts`)
 - **Independent Multi-Analyst Council** with 12 built-in specialist AI roles (Technical, Market Structure, Liquidity, Fundamental, Risk, Onchain Activity, Macro, Token Economics, DeFi Protocol, RWA, Independent Skeptic, General Research), developer-registered custom AI analysts, and independent human analyst submissions (`packages/analysts/src/index.ts`)
@@ -89,14 +96,14 @@ CoinGecko is Scry's core market intelligence, onchain DEX, and forecast evaluati
 | **Onchain DEX & Security (GeckoTerminal)** | `/onchain/networks`, `/onchain/pools/megafilter`, `/onchain/networks/{net}/trending_pools`, `/new_pools`, `/pools/{addr}`, `/tokens/{addr}/info`, `/tokens/{addr}/pools`, `/tokens/{addr}/ohlcv/{timeframe}`, `/tokens/{addr}/top_holders`, `/tokens/{addr}/trades` | Supplies Solana pool liquidity, swap activity, mint/freeze authority flags, GT scores, and holder distribution |
 | **Wallets, Derivatives & RWAs** | `/exchanges`, `/derivatives`, `/companies/public_treasury/{coin}`, `/onchain/wallets/{addr}/balances`, `/onchain/wallets/{addr}/pnl`, `/rwas/list`, `/rwas/markets`, `/rwas/{id}` | Enables treasury, cross-market, wallet participation, and tokenized RWA research |
 
-*Data powered by CoinGecko. Onchain DEX data provided by GeckoTerminal via CoinGecko API.*
+*Data powered by [CoinGecko](https://www.coingecko.com/en/api). Onchain DEX data provided by [GeckoTerminal](https://www.geckoterminal.com) via CoinGecko API.*
 
 ## How Solana Powers Scry
 
 Solana serves as Scry's public accountability and economic commitment layer (`programs/scry` + `packages/solana`). Full dossiers, model outputs, and large evidence snapshots live offchain in PostgreSQL and S3 object storage; compact 32-byte SHA-256 digests, Merkle roots, and state transitions live onchain.
 
 - **Network:** Solana Devnet
-- **Program ID:** `CGjG8LVawxkN6bQpu9e1tMNirdKasqBDcgqQ8W4rzrMF`
+- **Program ID:** [`CGjG8LVawxkN6bQpu9e1tMNirdKasqBDcgqQ8W4rzrMF`](https://explorer.solana.com/address/CGjG8LVawxkN6bQpu9e1tMNirdKasqBDcgqQ8W4rzrMF?cluster=devnet)
 - **Instructions:** 14 Anchor instructions covering researcher initialization, evidence root commitment, dossier publication and append-only revisions, forecast and outcome registration, reputation credentials, disputes, native SOL research bounties, and subscriptions
 
 | Account / PDA | Deterministic Seeds | Purpose |
@@ -142,7 +149,7 @@ Scry uses a schema-driven evaluation framework (`packages/evaluation/src/index.t
 
 ## Walkthrough (Try Scry in 2 Minutes)
 
-1. **Open the App & Sign In:** Click **Open App** to sign in with Email, Google, or a Solana wallet via Privy (or select **View as Guest** to inspect live markets, dossiers, and rankings right away).
+1. **Open the App & Sign In:** Visit **https://scry.devhub.forum** and click **Open App** to sign in with Email, Google, or a Solana wallet via Privy (or select **View as Guest** to inspect live markets, dossiers, and rankings right away).
 2. **Inspect Live Markets:** Open **Markets** to search across 15,000+ CoinGecko assets, inspect historical charts and Solana DEX liquidity pools, and add tokens to personal **Watchlists** or **Alerts**.
 3. **Run an Analyst Council:** Go to **Research -> New Inquiry**, search any token, pose your research question, choose a decision type and horizon, select specialist analysts, and start the run.
 4. **Inspect Disagreements & Verdict:** Follow the live timeline as Scry freezes CoinGecko evidence, gathers independent specialist views, highlights opposing arguments, and produces a structured verdict and Dossier. You can also submit your own independent human analysis directly on the run.
@@ -179,7 +186,7 @@ Scry uses a schema-driven evaluation framework (`packages/evaluation/src/index.t
 ### Run Locally
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/OpeyemiMoses/scry.git
 cd scry
 pnpm install
 cp .env.example .env

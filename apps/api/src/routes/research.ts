@@ -181,27 +181,99 @@ export async function registerResearchRoutes(
 
   app.get('/api/v1/research/runs/:id/events', { preHandler: optionalAuth }, async (req, reply) => {
     const { id } = req.params as { id: string };
+    const [run] = await db.select().from(researchRuns).where(eq(researchRuns.id, id));
+    if (!run) throw new NotFoundError('Research run', id);
+    const [inquiry] = await db.select().from(researchInquiries).where(eq(researchInquiries.id, run.inquiryId));
+    if (inquiry && inquiry.visibility !== 'public' && inquiry.authorUserId !== req.auth?.userId) {
+      throw new ForbiddenError('Private research run');
+    }
+
     const accept = req.headers.accept || '';
-    const events = await db
-      .select()
-      .from(researchRunEvents)
-      .where(eq(researchRunEvents.runId, id))
-      .orderBy(asc(researchRunEvents.createdAt));
+    const fetchEvents = () =>
+      db
+        .select()
+        .from(researchRunEvents)
+        .where(eq(researchRunEvents.runId, id))
+        .orderBy(asc(researchRunEvents.createdAt));
+
+    const initialEvents = await fetchEvents();
 
     if (accept.includes('text/event-stream')) {
-      reply.raw.writeHead(200, {
-        'Content-Type': 'text/event-stream',
-        'Cache-Control': 'no-cache',
+      reply.hijack();
+      const origin = req.headers.origin;
+      const sseHeaders: Record<string, string> = {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-cache, no-transform',
         Connection: 'keep-alive',
-      });
-      for (const ev of events) {
-        reply.raw.write(`event: ${ev.eventType}\ndata: ${JSON.stringify(ev)}\n\n`);
+        'X-Accel-Buffering': 'no',
+      };
+      if (origin) {
+        sseHeaders['Access-Control-Allow-Origin'] = origin;
+        sseHeaders['Access-Control-Allow-Credentials'] = 'true';
+        sseHeaders['Vary'] = 'Origin';
+      } else {
+        sseHeaders['Access-Control-Allow-Origin'] = '*';
       }
-      reply.raw.end();
+
+      reply.raw.writeHead(200, sseHeaders);
+      const sentIds = new Set<string>();
+      for (const ev of initialEvents) {
+        sentIds.add(ev.id);
+        reply.raw.write(`id: ${ev.id}\nevent: ${ev.eventType}\ndata: ${JSON.stringify(ev)}\n\n`);
+      }
+
+      if (run.status === 'completed' || run.status === 'failed') {
+        reply.raw.end();
+        return reply;
+      }
+
+      let closed = false;
+      const startedAt = Date.now();
+      const MAX_STREAM_MS = 5 * 60 * 1000;
+
+      const cleanup = (pollTimer: NodeJS.Timeout, pingTimer: NodeJS.Timeout) => {
+        if (closed) return;
+        closed = true;
+        clearInterval(pollTimer);
+        clearInterval(pingTimer);
+        if (!reply.raw.writableEnded) reply.raw.end();
+      };
+
+      const pingTimer = setInterval(() => {
+        if (!closed && !reply.raw.writableEnded) {
+          reply.raw.write(': keepalive\n\n');
+        }
+      }, 15_000);
+
+      const pollTimer = setInterval(async () => {
+        if (closed) return;
+        try {
+          const latestEvents = await fetchEvents();
+          for (const ev of latestEvents) {
+            if (!sentIds.has(ev.id)) {
+              sentIds.add(ev.id);
+              reply.raw.write(`id: ${ev.id}\nevent: ${ev.eventType}\ndata: ${JSON.stringify(ev)}\n\n`);
+            }
+          }
+          const [latestRun] = await db.select({ status: researchRuns.status }).from(researchRuns).where(eq(researchRuns.id, id));
+          if (
+            !latestRun ||
+            latestRun.status === 'completed' ||
+            latestRun.status === 'failed' ||
+            Date.now() - startedAt > MAX_STREAM_MS
+          ) {
+            cleanup(pollTimer, pingTimer);
+          }
+        } catch {
+          cleanup(pollTimer, pingTimer);
+        }
+      }, 1500);
+
+      req.raw.on('close', () => cleanup(pollTimer, pingTimer));
       return reply;
     }
 
-    return { ok: true, data: events };
+    return { ok: true, data: initialEvents };
   });
 
   app.get('/api/v1/research/runs/:id/analysts', { preHandler: optionalAuth }, async (req) => {
