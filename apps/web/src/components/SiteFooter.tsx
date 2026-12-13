@@ -7,38 +7,39 @@ import { useScryTheme } from './providers/ThemeProvider';
 
 const FOOTER_COLUMNS = [
   {
-    title: 'Research',
+    title: 'Explore',
     links: [
       { label: 'Discover', href: '/discover' },
-      { label: 'Market Intelligence', href: '/markets' },
+      { label: 'Live Markets', href: '/markets' },
       { label: 'Research Dossiers', href: '/dossiers' },
       { label: 'Public Forecasts', href: '/forecasts' },
+      { label: 'Rankings', href: '/rankings' },
     ],
   },
   {
-    title: 'Credibility',
+    title: 'Learn',
     links: [
+      { label: 'Docs', href: '/docs' },
+      { label: 'How to Use', href: '/guide' },
       { label: 'Analyst Council', href: '/analysts' },
       { label: 'Researchers', href: '/researchers' },
-      { label: 'Rankings', href: '/rankings' },
-      { label: 'Methodology', href: '/methodology' },
+      { label: 'About Scry', href: '/about' },
     ],
   },
   {
-    title: 'Company',
+    title: 'Trust & Legal',
     links: [
-      { label: 'About Scry', href: '/about' },
-      { label: 'Plans', href: '/pricing' },
-      { label: 'Privacy', href: '/privacy' },
-      { label: 'Terms', href: '/terms' },
+      { label: 'Privacy Policy', href: '/privacy' },
+      { label: 'Terms of Use', href: '/terms' },
+      { label: 'Disclaimers', href: '/disclaimers' },
     ],
   },
 ];
 
 /**
- * Clean pure-white editorial Scry footer with official CoinGecko logo attribution,
- * left-to-right hover underline links, and a giant low-opacity half-cropped "scry"
- * wordmark rising cleanly from the bottom edge.
+ * Clean pure-white editorial Scry footer (landing page only) with official CoinGecko
+ * logo attribution, left-to-right hover underline links, dedicated Help & Legal links,
+ * and a giant low-opacity half-cropped "scry" wordmark rising from the bottom edge.
  */
 export function SiteFooter() {
   const { isDark } = useScryTheme();
@@ -86,15 +87,21 @@ export function SiteFooter() {
         {/* Calm Bottom Line */}
         <div className="mt-14 flex flex-wrap items-center justify-between gap-4 border-t border-[#F0F2F1] pt-7 text-[12.5px] text-[#6B7F73]">
           <div>Scry. Verifiable Market Intelligence.</div>
-          <div className="flex items-center gap-6">
-            <Link href="/methodology" className="scry-underline-draw hover:text-[#0D3B22]">
-              Methodology
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+            <Link href="/docs" className="scry-underline-draw hover:text-[#0D3B22]">
+              Docs
+            </Link>
+            <Link href="/guide" className="scry-underline-draw hover:text-[#0D3B22]">
+              How to Use
             </Link>
             <Link href="/privacy" className="scry-underline-draw hover:text-[#0D3B22]">
-              Privacy
+              Privacy Policy
             </Link>
             <Link href="/terms" className="scry-underline-draw hover:text-[#0D3B22]">
-              Terms
+              Terms of Use
+            </Link>
+            <Link href="/disclaimers" className="scry-underline-draw hover:text-[#0D3B22]">
+              Disclaimers
             </Link>
           </div>
         </div>

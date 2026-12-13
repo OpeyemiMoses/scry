@@ -1,15 +1,16 @@
-import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { buildScryMetadata } from '@/lib/og';
 
-export const metadata: Metadata = buildScryMetadata({
-  title: 'Documentation',
-  ogTitle: 'Scry Platform Documentation',
-  eyebrow: 'DOCUMENTATION',
-  description: 'Guides for research inquiries, blind analyst councils, cryptographic verification, and outcome evaluation.',
+export const metadata = buildScryMetadata({
+  title: 'Docs',
+  ogTitle: 'Scry Docs',
+  eyebrow: 'HELP & DOCS',
+  description:
+    'Learn how Scry turns live market data, independent analyst reviews, and permanent Solana proofs into verifiable research.',
+  badge: 'Plain-English Docs',
   path: '/documentation',
 });
 
-export default function SectionLayout({ children }: { children: ReactNode }) {
+export default function DocumentationLayout({ children }: { children: ReactNode }) {
   return children;
 }

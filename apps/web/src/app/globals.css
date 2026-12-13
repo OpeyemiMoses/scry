@@ -118,7 +118,8 @@ html.dark .hover\:bg-white:hover {
 html.dark .hover\:bg-\[\#F7F8F7\]:hover,
 html.dark .hover\:bg-\[\#F5F6F5\]:hover,
 html.dark .hover\:bg-\[\#EFF5F0\]:hover,
-html.dark .hover\:bg-\[\#F8F9F8\]:hover {
+html.dark .hover\:bg-\[\#F8F9F8\]:hover,
+html.dark .hover\:bg-\[\#F8FCF9\]:hover {
   background-color: #16261D !important;
 }
 
@@ -244,6 +245,10 @@ html.dark select:focus {
 html.dark .bg-\[\#FDF6E7\],
 html.dark .bg-\[\#FDF6E7\]\/65 {
   background-color: rgba(217, 168, 91, 0.13) !important;
+}
+
+html.dark .border-\[\#E7D4AF\] {
+  border-color: rgba(217, 168, 91, 0.34) !important;
 }
 
 html.dark .text-\[\#6B4B14\],

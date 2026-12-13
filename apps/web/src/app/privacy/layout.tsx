@@ -1,15 +1,16 @@
-import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { buildScryMetadata } from '@/lib/og';
 
-export const metadata: Metadata = buildScryMetadata({
+export const metadata = buildScryMetadata({
   title: 'Privacy Policy',
-  ogTitle: 'Privacy & Data Protection',
-  eyebrow: 'PRIVACY',
-  description: 'How Scry protects private organization workspaces while keeping published commitments publicly verifiable.',
+  ogTitle: 'Privacy Policy',
+  eyebrow: 'TRUST & PRIVACY',
+  description:
+    'Plain-English explanation of what stays private in your workspace, what becomes public when you publish, and how your wallet stays yours.',
+  badge: 'Privacy Policy',
   path: '/privacy',
 });
 
-export default function SectionLayout({ children }: { children: ReactNode }) {
+export default function PrivacyLayout({ children }: { children: ReactNode }) {
   return children;
 }
