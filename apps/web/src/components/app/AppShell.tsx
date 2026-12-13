@@ -10,6 +10,7 @@ import {
   Bookmark,
   BookOpen,
   Building2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Coins,
@@ -100,9 +101,14 @@ export function AppShell({
   const { user, loading: authLoading, walletAddress, openAuthModal, logout } = useScryAuth();
   const { isDark } = useScryTheme();
   const [collapsed, setCollapsed] = useState(false);
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const showSidebarSkeleton = loadingSidebar || authLoading;
+
+  const toggleGroup = (label: string) => {
+    setCollapsedGroups((prev) => ({ ...prev, [label]: !prev[label] }));
+  };
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -225,45 +231,60 @@ export function AppShell({
           {showSidebarSkeleton ? (
             <SkeletonSidebar collapsed={collapsed} />
           ) : (
-            <nav className="flex-1 space-y-5 overflow-y-auto px-2.5 py-3">
-              {APP_NAV_GROUPS.map((group) => (
-                <div key={group.label}>
-                  {!collapsed && (
-                    <div className="mb-1.5 px-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.11em] text-[#7B8F83]">
-                      {group.label}
-                    </div>
-                  )}
-                  <ul className="space-y-0.5">
-                    {group.items.map((item) => {
-                      const active =
-                        item.href === '/app'
-                          ? pathname === '/app'
-                          : pathname === item.href || pathname.startsWith(`${item.href}/`);
-                      const Icon = item.icon;
-                      return (
-                        <li key={item.href}>
-                          <Link
-                            href={item.href}
-                            title={collapsed ? item.label : undefined}
-                            className={`flex items-center gap-3 rounded-[12px] px-2.5 py-2 text-[13.5px] font-medium transition-all duration-200 ${
-                              active
-                                ? 'bg-[#EAF8EE] font-semibold text-[#0D3B22]'
-                                : 'text-[#4A6355] hover:bg-[#F7F8F7] hover:text-[#0D3B22]'
-                            }`}
-                          >
-                            <Icon
-                              className={`h-4 w-4 shrink-0 ${
-                                active ? 'text-[#16A34A]' : 'text-[#738B7D]'
-                              }`}
-                            />
-                            {!collapsed && <span className="truncate">{item.label}</span>}
-                          </Link>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              ))}
+            <nav className="flex-1 space-y-4 overflow-y-auto px-2.5 py-3">
+              {APP_NAV_GROUPS.map((group) => {
+                const isGroupCollapsed = Boolean(collapsedGroups[group.label]);
+                return (
+                  <div key={group.label}>
+                    {!collapsed && (
+                      <button
+                        type="button"
+                        onClick={() => toggleGroup(group.label)}
+                        aria-expanded={!isGroupCollapsed}
+                        className="mb-1.5 flex w-full items-center justify-between rounded-lg px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.11em] text-[#7B8F83] transition-colors hover:bg-[#F7F8F7] hover:text-[#0D3B22] cursor-pointer"
+                      >
+                        <span>{group.label}</span>
+                        <ChevronDown
+                          className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                            isGroupCollapsed ? '-rotate-90' : 'rotate-0'
+                          }`}
+                        />
+                      </button>
+                    )}
+                    {(collapsed || !isGroupCollapsed) && (
+                      <ul className="space-y-0.5">
+                        {group.items.map((item) => {
+                          const active =
+                            item.href === '/app'
+                              ? pathname === '/app'
+                              : pathname === item.href || pathname.startsWith(`${item.href}/`);
+                          const Icon = item.icon;
+                          return (
+                            <li key={item.href}>
+                              <Link
+                                href={item.href}
+                                title={collapsed ? item.label : undefined}
+                                className={`flex items-center gap-3 rounded-[12px] px-2.5 py-2 text-[13.5px] font-medium transition-all duration-200 ${
+                                  active
+                                    ? 'bg-[#EAF8EE] font-semibold text-[#0D3B22]'
+                                    : 'text-[#4A6355] hover:bg-[#F7F8F7] hover:text-[#0D3B22]'
+                                }`}
+                              >
+                                <Icon
+                                  className={`h-4 w-4 shrink-0 ${
+                                    active ? 'text-[#16A34A]' : 'text-[#738B7D]'
+                                  }`}
+                                />
+                                {!collapsed && <span className="truncate">{item.label}</span>}
+                              </Link>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                );
+              })}
             </nav>
           )}
         </aside>
@@ -275,34 +296,49 @@ export function AppShell({
               className="h-full w-[264px] overflow-y-auto border-r border-[#ECEFEF] bg-white p-4"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="space-y-5">
-                {APP_NAV_GROUPS.map((group) => (
-                  <div key={group.label}>
-                    <div className="mb-1.5 px-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.11em] text-[#7B8F83]">
-                      {group.label}
+              <div className="space-y-4">
+                {APP_NAV_GROUPS.map((group) => {
+                  const isGroupCollapsed = Boolean(collapsedGroups[group.label]);
+                  return (
+                    <div key={group.label}>
+                      <button
+                        type="button"
+                        onClick={() => toggleGroup(group.label)}
+                        aria-expanded={!isGroupCollapsed}
+                        className="mb-1.5 flex w-full items-center justify-between rounded-lg px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.11em] text-[#7B8F83]"
+                      >
+                        <span>{group.label}</span>
+                        <ChevronDown
+                          className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                            isGroupCollapsed ? '-rotate-90' : 'rotate-0'
+                          }`}
+                        />
+                      </button>
+                      {!isGroupCollapsed && (
+                        <ul className="space-y-1">
+                          {group.items.map((item) => {
+                            const Icon = item.icon;
+                            const active = pathname === item.href;
+                            return (
+                              <li key={item.href}>
+                                <Link
+                                  href={item.href}
+                                  onClick={() => setMobileOpen(false)}
+                                  className={`flex items-center gap-3 rounded-[12px] px-3 py-2 text-[13.5px] font-medium ${
+                                    active ? 'bg-[#EAF8EE] font-semibold text-[#0D3B22]' : 'text-[#4A6355]'
+                                  }`}
+                                >
+                                  <Icon className="h-4 w-4 text-[#16A34A]" />
+                                  <span>{item.label}</span>
+                                </Link>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
                     </div>
-                    <ul className="space-y-1">
-                      {group.items.map((item) => {
-                        const Icon = item.icon;
-                        const active = pathname === item.href;
-                        return (
-                          <li key={item.href}>
-                            <Link
-                              href={item.href}
-                              onClick={() => setMobileOpen(false)}
-                              className={`flex items-center gap-3 rounded-[12px] px-3 py-2 text-[13.5px] font-medium ${
-                                active ? 'bg-[#EAF8EE] font-semibold text-[#0D3B22]' : 'text-[#4A6355]'
-                              }`}
-                            >
-                              <Icon className="h-4 w-4 text-[#16A34A]" />
-                              <span>{item.label}</span>
-                            </Link>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </nav>
           </div>

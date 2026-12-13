@@ -21,6 +21,9 @@ export function getPool(): pg.Pool {
         ? { rejectUnauthorized: false }
         : undefined,
     });
+    poolInstance.on('error', (err) => {
+      console.error('[scry-db] Idle PostgreSQL client error:', err.message);
+    });
   }
   return poolInstance;
 }
