@@ -304,34 +304,67 @@ export default function AppSettingsPage() {
             <div className="space-y-2.5">
               {(
                 [
-                  { key: 'inAppEnabled', label: 'In-App Notifications', desc: 'Research runs, alerts, and resolutions' },
-                  { key: 'emailEnabled', label: 'Email Digests', desc: 'Important forecast resolutions and disputes' },
-                  { key: 'pushEnabled', label: 'Browser Push', desc: 'Instant watchlist threshold triggers' },
+                  {
+                    key: 'inAppEnabled',
+                    label: 'In-App Notifications',
+                    desc: 'Research runs, alerts, and resolutions',
+                    comingSoon: false,
+                  },
+                  {
+                    key: 'emailEnabled',
+                    label: 'Email Digests',
+                    desc: 'Important forecast resolutions and disputes',
+                    comingSoon: true,
+                  },
+                  {
+                    key: 'pushEnabled',
+                    label: 'Browser Push',
+                    desc: 'Instant watchlist threshold triggers',
+                    comingSoon: true,
+                  },
                 ] as const
-              ).map((row) => (
-                <button
-                  key={row.key}
-                  type="button"
-                  onClick={() => void handleTogglePref(row.key)}
-                  className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-[14px] border border-[#ECEFEF] p-3.5 text-left transition-colors hover:border-[#B9DFC4]"
-                >
-                  <div>
-                    <div className="text-[13.5px] font-semibold text-[#0D3B22]">{row.label}</div>
-                    <div className="text-[12px] text-[#556B5E]">{row.desc}</div>
-                  </div>
-                  <span
-                    className={`inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors ${
-                      prefs[row.key] ? 'bg-[#16A34A]' : 'bg-[#D8DFDA]'
+              ).map((row) => {
+                const enabled = !row.comingSoon && prefs[row.key];
+                return (
+                  <button
+                    key={row.key}
+                    type="button"
+                    disabled={row.comingSoon}
+                    aria-disabled={row.comingSoon}
+                    onClick={() => {
+                      if (!row.comingSoon) void handleTogglePref(row.key);
+                    }}
+                    className={`flex w-full items-center justify-between gap-3 rounded-[14px] border border-[#ECEFEF] p-3.5 text-left transition-colors ${
+                      row.comingSoon
+                        ? 'cursor-not-allowed bg-[#FAFAFA] opacity-65'
+                        : 'cursor-pointer hover:border-[#B9DFC4]'
                     }`}
                   >
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2 text-[13.5px] font-semibold text-[#0D3B22]">
+                        <span>{row.label}</span>
+                        {row.comingSoon && (
+                          <span className="rounded-md bg-[#F0F2F1] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-[#556B5E]">
+                            Coming Soon
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[12px] text-[#556B5E]">{row.desc}</div>
+                    </div>
                     <span
-                      className={`h-5 w-5 rounded-full bg-white shadow transition-transform ${
-                        prefs[row.key] ? 'translate-x-5' : 'translate-x-0'
+                      className={`inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors ${
+                        enabled ? 'bg-[#16A34A]' : 'bg-[#D8DFDA]'
                       }`}
-                    />
-                  </span>
-                </button>
-              ))}
+                    >
+                      <span
+                        className={`h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                          enabled ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </span>
+                  </button>
+                );
+              })}
             </div>
             {prefNotice && <p className="text-[12px] text-[#15803D]">{prefNotice}</p>}
           </ScryCard>
