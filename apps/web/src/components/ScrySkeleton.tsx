@@ -75,6 +75,31 @@ export function SkeletonDossierList({ count = 4 }: { count?: number }) {
   );
 }
 
+export function SkeletonSidebar({ collapsed = false }: { collapsed?: boolean }) {
+  const groups = [5, 6, 5];
+  return (
+    <div className="space-y-6 px-2.5 py-3" aria-hidden="true">
+      {groups.map((count, gIdx) => (
+        <div key={gIdx} className="space-y-2">
+          {!collapsed && <SkeletonBlock className="mx-2.5 h-2.5 w-20 rounded-md" />}
+          <div className="space-y-1.5">
+            {Array.from({ length: count }).map((_, i) => (
+              <div key={i} className="flex items-center gap-3 px-2.5 py-1.5">
+                <SkeletonBlock className="h-4 w-4 shrink-0 rounded-md" />
+                {!collapsed && (
+                  <SkeletonBlock
+                    className={`h-3 rounded-md ${i % 2 === 0 ? 'w-28' : 'w-24'}`}
+                  />
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function SkeletonDashboard() {
   return (
     <div className="space-y-6">

@@ -161,7 +161,7 @@ export function DashboardClient() {
   const btcDom = globalData?.market_cap_percentage?.btc ?? null;
 
   return (
-    <AppShell>
+    <AppShell loadingSidebar={loading}>
       {loading ? (
         <SkeletonDashboard />
       ) : (

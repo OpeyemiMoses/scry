@@ -3,7 +3,7 @@ import { SkeletonDashboard } from '@/components/ScrySkeleton';
 
 export default function AppLoading() {
   return (
-    <AppShell>
+    <AppShell loadingSidebar>
       <SkeletonDashboard />
     </AppShell>
   );

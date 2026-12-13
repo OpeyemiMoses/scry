@@ -109,17 +109,12 @@ export default async function HomePage() {
   return (
     <div className="min-h-screen bg-white text-[#122119]">
       <NavScrollFadeController />
-      <SiteNav
-        quickViewMode
-        markets={data.markets}
-        dossiers={data.dossiers}
-        analysts={data.analysts}
-      />
+      <SiteNav landingAnchors />
 
       {/* ============================================================
           SECTION 1: HERO (Pure White Canvas with Gentle Blended Bottom Glow)
       ============================================================ */}
-      <section className="relative overflow-hidden bg-white pt-[96px]">
+      <section className="relative overflow-hidden bg-white pt-[110px]">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-[#16A34A]/[0.07] via-[#4CD63C]/[0.03] to-transparent"
@@ -214,7 +209,7 @@ export default async function HomePage() {
       {/* ============================================================
           SECTION 3: ASYMMETRIC 2-COLUMN PROVENANCE SHOWCASE (Pure White)
       ============================================================ */}
-      <section id="how-it-works" className="scry-section border-b border-[#ECEFEF] bg-white">
+      <section id="how-it-works" className="scry-section scroll-mt-[84px] border-b border-[#ECEFEF] bg-white">
         <div data-nav-fade className="scry-container">
           <RevealOnScroll>
             <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-[0.76fr_1.24fr] lg:gap-16">
@@ -344,7 +339,7 @@ export default async function HomePage() {
       {/* ============================================================
           SECTION 5: NEUTRAL ALABASTER 2-COLUMN SPLIT - FORECASTING
       ============================================================ */}
-      <section id="forecasting" className="scry-section border-y border-[#ECEFEF] bg-[#F8F9F8]">
+      <section id="forecasting" className="scry-section scroll-mt-[84px] border-y border-[#ECEFEF] bg-[#F8F9F8]">
         <div data-nav-fade className="scry-container">
           <RevealOnScroll>
             <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-[0.95fr_1.05fr] lg:gap-16">
@@ -447,7 +442,7 @@ export default async function HomePage() {
       <section
         id="council"
         data-band-theme="dark"
-        className="scry-section bg-gradient-to-br from-[#0F7B39] via-[#138A41] to-[#0D6730] text-white"
+        className="scry-section scroll-mt-[84px] bg-gradient-to-br from-[#0F7B39] via-[#138A41] to-[#0D6730] text-white"
       >
         <div data-nav-fade className="scry-container">
           <RevealOnScroll>
@@ -503,7 +498,7 @@ export default async function HomePage() {
       {/* ============================================================
           SECTION 7: ASYMMETRIC 3-COLUMN LIVE MARKET SPOTLIGHT (Pure White)
       ============================================================ */}
-      <section id="live-markets" className="scry-section bg-white">
+      <section id="live-markets" className="scry-section scroll-mt-[84px] bg-white">
         <div data-nav-fade className="scry-container">
           <RevealOnScroll>
             <div className="flex flex-wrap items-end justify-between gap-6">
@@ -623,7 +618,7 @@ export default async function HomePage() {
       {/* ============================================================
           SECTION 8: 2-COLUMN PUBLIC VERIFICATION ORBIT (Neutral Alabaster)
       ============================================================ */}
-      <section id="verification" className="scry-section overflow-hidden border-y border-[#ECEFEF] bg-[#F8F9F8]">
+      <section id="verification" className="scry-section scroll-mt-[84px] overflow-hidden border-y border-[#ECEFEF] bg-[#F8F9F8]">
         <div data-nav-fade className="scry-container">
           <RevealOnScroll>
             <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:gap-14">

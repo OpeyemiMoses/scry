@@ -34,6 +34,7 @@ import {
 import { ScryLogo } from '@scry/ui';
 import { useScryAuth } from '@/components/providers/ScryProviders';
 import { ScryButton } from '@/components/ScryButton';
+import { SkeletonSidebar } from '@/components/ScrySkeleton';
 import { shortHash } from '@/lib/api';
 
 interface NavGroup {
@@ -85,18 +86,21 @@ export function AppShell({
   title,
   subtitle,
   action,
+  loadingSidebar = false,
 }: {
   children: ReactNode;
   title?: string;
   subtitle?: string;
   action?: ReactNode;
+  loadingSidebar?: boolean;
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, walletAddress, openAuthModal, logout } = useScryAuth();
+  const { user, loading: authLoading, walletAddress, openAuthModal, logout } = useScryAuth();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const showSidebarSkeleton = loadingSidebar || authLoading;
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -216,46 +220,50 @@ export function AppShell({
             </button>
           </div>
 
-          <nav className="flex-1 space-y-5 overflow-y-auto px-2.5 py-3">
-            {APP_NAV_GROUPS.map((group) => (
-              <div key={group.label}>
-                {!collapsed && (
-                  <div className="mb-1.5 px-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.11em] text-[#7B8F83]">
-                    {group.label}
-                  </div>
-                )}
-                <ul className="space-y-0.5">
-                  {group.items.map((item) => {
-                    const active =
-                      item.href === '/app'
-                        ? pathname === '/app'
-                        : pathname === item.href || pathname.startsWith(`${item.href}/`);
-                    const Icon = item.icon;
-                    return (
-                      <li key={item.href}>
-                        <Link
-                          href={item.href}
-                          title={collapsed ? item.label : undefined}
-                          className={`flex items-center gap-3 rounded-[12px] px-2.5 py-2 text-[13.5px] font-medium transition-all duration-200 ${
-                            active
-                              ? 'bg-[#EAF8EE] font-semibold text-[#0D3B22]'
-                              : 'text-[#4A6355] hover:bg-[#F7F8F7] hover:text-[#0D3B22]'
-                          }`}
-                        >
-                          <Icon
-                            className={`h-4 w-4 shrink-0 ${
-                              active ? 'text-[#16A34A]' : 'text-[#738B7D]'
+          {showSidebarSkeleton ? (
+            <SkeletonSidebar collapsed={collapsed} />
+          ) : (
+            <nav className="flex-1 space-y-5 overflow-y-auto px-2.5 py-3">
+              {APP_NAV_GROUPS.map((group) => (
+                <div key={group.label}>
+                  {!collapsed && (
+                    <div className="mb-1.5 px-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.11em] text-[#7B8F83]">
+                      {group.label}
+                    </div>
+                  )}
+                  <ul className="space-y-0.5">
+                    {group.items.map((item) => {
+                      const active =
+                        item.href === '/app'
+                          ? pathname === '/app'
+                          : pathname === item.href || pathname.startsWith(`${item.href}/`);
+                      const Icon = item.icon;
+                      return (
+                        <li key={item.href}>
+                          <Link
+                            href={item.href}
+                            title={collapsed ? item.label : undefined}
+                            className={`flex items-center gap-3 rounded-[12px] px-2.5 py-2 text-[13.5px] font-medium transition-all duration-200 ${
+                              active
+                                ? 'bg-[#EAF8EE] font-semibold text-[#0D3B22]'
+                                : 'text-[#4A6355] hover:bg-[#F7F8F7] hover:text-[#0D3B22]'
                             }`}
-                          />
-                          {!collapsed && <span className="truncate">{item.label}</span>}
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ))}
-          </nav>
+                          >
+                            <Icon
+                              className={`h-4 w-4 shrink-0 ${
+                                active ? 'text-[#16A34A]' : 'text-[#738B7D]'
+                              }`}
+                            />
+                            {!collapsed && <span className="truncate">{item.label}</span>}
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ))}
+            </nav>
+          )}
         </aside>
 
         {/* Mobile Drawer */}
