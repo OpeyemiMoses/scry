@@ -33,7 +33,8 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { ScryLogo, ScryMascot } from '@scry/ui';
+import { ScryLogo } from '@scry/ui';
+import { PrivyMark, PrivyWordmark } from '@/components/PrivyLogo';
 import { useScryAuth } from '@/components/providers/ScryProviders';
 import { useScryTheme } from '@/components/providers/ThemeProvider';
 import { ScryButton } from '@/components/ScryButton';
@@ -174,17 +175,11 @@ export function AppShell({
           </div>
 
           <div className="rounded-[28px] border border-[#E6EAE7] bg-white p-8 text-center shadow-[0_24px_70px_rgba(13,59,34,0.08)] sm:p-10">
-            <div className="mx-auto flex justify-center">
-              <ScryMascot
-                state="wink"
-                goggles
-                size={104}
-                showGroundTrack={false}
-                label="Scry sign in companion"
-              />
+            <div className="mx-auto inline-flex items-center justify-center rounded-[18px] border border-[#E6EAE7] bg-[#F8F9F8] px-5 py-3 text-[#0D3B22]">
+              <PrivyWordmark className="h-7 w-auto" />
             </div>
 
-            <h1 className="mt-5 text-[26px] font-semibold tracking-[-0.03em] text-[#0D3B22]">
+            <h1 className="mt-6 text-[26px] font-semibold tracking-[-0.03em] text-[#0D3B22]">
               Sign in to Scry
             </h1>
             <p className="mt-2.5 text-[14.5px] leading-relaxed text-[#556B5E]">
@@ -205,7 +200,7 @@ export function AppShell({
                 onClick={loginWithPrivy}
                 className="w-full rounded-[16px]"
               >
-                <ShieldCheck className="h-4 w-4" />
+                <PrivyMark className="h-4 w-4" />
                 <span>Login with Privy</span>
                 <ArrowRight className="h-4 w-4" />
               </ScryButton>
@@ -307,7 +302,7 @@ export function AppShell({
                 onClick={loginWithPrivy}
                 className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-[14px] border border-[#E6EAE7] bg-white px-3.5 text-[12.5px] font-semibold text-[#0D3B22] transition-colors hover:border-[#16A34A] hover:bg-[#F8F9F8]"
               >
-                <ShieldCheck className="h-4 w-4 text-[#16A34A]" />
+                <PrivyMark className="h-4 w-4 text-[#0D3B22]" />
                 <span>Login with Privy</span>
               </button>
             )}
@@ -422,7 +417,7 @@ export function AppShell({
                   collapsed ? 'justify-center' : ''
                 }`}
               >
-                <ShieldCheck className="h-4 w-4 shrink-0" />
+                <PrivyMark className="h-4 w-4 shrink-0" />
                 {!collapsed && <span>Login with Privy</span>}
               </button>
             )}
@@ -506,7 +501,7 @@ export function AppShell({
                     }}
                     className="flex w-full cursor-pointer items-center gap-3 rounded-[12px] px-3 py-2.5 text-[13.5px] font-semibold text-[#15803D] hover:bg-[#EAF8EE]"
                   >
-                    <ShieldCheck className="h-4 w-4 shrink-0" />
+                    <PrivyMark className="h-4 w-4 shrink-0" />
                     <span>Login with Privy</span>
                   </button>
                 )}

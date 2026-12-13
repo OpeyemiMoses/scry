@@ -26,6 +26,7 @@ import { SkeletonDashboard } from '@/components/ScrySkeleton';
 import { AssetAvatar } from '@/components/AssetAvatar';
 import { ScryButton } from '@/components/ScryButton';
 import { ScryCard } from '@/components/ScryCard';
+import { PrivyMark } from '@/components/PrivyLogo';
 import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution';
 import { RiseInText, WriteInText } from '@/components/MotionPrimitives';
 import { useScryAuth } from '@/components/providers/ScryProviders';
@@ -566,7 +567,7 @@ export function DashboardClient() {
                       onClick={loginWithPrivy}
                       className="w-full rounded-[14px]"
                     >
-                      <ShieldCheck className="h-4 w-4" />
+                      <PrivyMark className="h-4 w-4" />
                       <span>Login with Privy</span>
                     </ScryButton>
                   </div>
