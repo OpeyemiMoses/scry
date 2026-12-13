@@ -33,14 +33,14 @@ const FOOTER_COLUMNS = [
 ];
 
 /**
- * Clean, airy, pure-white editorial Scry footer.
- * Zero developer clutter, official CoinGecko logo attribution,
- * and smooth left-to-right underline hover links.
+ * Clean pure-white editorial Scry footer with official CoinGecko logo attribution,
+ * left-to-right hover underline links, and a giant low-opacity half-cropped "scry"
+ * wordmark rising cleanly from the bottom edge.
  */
 export function SiteFooter() {
   return (
-    <footer className="border-t border-[#ECEFEF] bg-white text-[#122119]">
-      <div className="scry-container py-16 sm:py-20">
+    <footer className="relative overflow-hidden border-t border-[#ECEFEF] bg-white text-[#122119]">
+      <div className="scry-container pb-10 pt-16 sm:pt-20">
         <div className="grid grid-cols-1 gap-12 lg:grid-cols-[1.1fr_1.4fr] lg:items-start">
           {/* Brand Column */}
           <div className="space-y-5">
@@ -93,6 +93,54 @@ export function SiteFooter() {
               Terms
             </Link>
           </div>
+        </div>
+      </div>
+
+      {/* Giant Low-Opacity Half-Cropped "scry" Wordmark at Bottom Edge (Only Top Half Visible) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none select-none overflow-hidden px-4 pt-2"
+      >
+        <div className="mx-auto max-w-[1180px] opacity-[0.07]">
+          <svg
+            viewBox="4 16 126 19"
+            className="block w-full h-auto"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            preserveAspectRatio="xMidYMin meet"
+          >
+            <defs>
+              <mask id="scry-footer-slice-giant">
+                <rect x="0" y="0" width="144" height="64" fill="white" />
+                <polygon points="0,48 128,12 129,15.6 1,51.6" fill="black" />
+              </mask>
+              <clipPath id="scry-footer-r-giant">
+                <polygon points="78,6 104,6 104,22 78,29" />
+              </clipPath>
+            </defs>
+            <g
+              mask="url(#scry-footer-slice-giant)"
+              fontFamily='var(--font-geist-sans, "Geist"), ui-sans-serif, system-ui, -apple-system, sans-serif'
+              fontWeight="700"
+              fontSize="54"
+              letterSpacing="-2.2"
+            >
+              <text x="6" y="49" fill="#0D3B22">
+                scry
+              </text>
+            </g>
+            <g
+              clipPath="url(#scry-footer-r-giant)"
+              fontFamily='var(--font-geist-sans, "Geist"), ui-sans-serif, system-ui, -apple-system, sans-serif'
+              fontWeight="700"
+              fontSize="54"
+              letterSpacing="-2.2"
+            >
+              <text x="6" y="49" fill="#16A34A">
+                scry
+              </text>
+            </g>
+          </svg>
         </div>
       </div>
     </footer>

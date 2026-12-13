@@ -60,8 +60,8 @@ const APP_NAV_GROUPS: NavGroup[] = [
   {
     label: 'Intelligence',
     items: [
-      { label: 'Markets', href: '/markets', icon: LineChart },
-      { label: 'Discover', href: '/discover', icon: Compass },
+      { label: 'Markets', href: '/app/markets', icon: LineChart },
+      { label: 'Discover', href: '/app/discover', icon: Compass },
       { label: 'Watchlists', href: '/app/watchlists', icon: Star },
       { label: 'Alerts', href: '/app/monitoring', icon: Activity },
       { label: 'Bookmarks', href: '/app/bookmarks', icon: Bookmark },
@@ -106,7 +106,7 @@ export function AppShell({
     e.preventDefault();
     const q = searchQuery.trim();
     if (!q) return;
-    router.push(`/markets?q=${encodeURIComponent(q)}`);
+    router.push(`/app/markets?q=${encodeURIComponent(q)}`);
   };
 
   const displayIdentity =

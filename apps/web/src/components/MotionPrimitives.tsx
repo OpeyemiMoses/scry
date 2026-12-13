@@ -188,16 +188,26 @@ export function WriteInText({
   }, [started, count, text.length, speedMs]);
 
   return (
-    <span ref={ref} aria-label={text} className={`relative inline-block ${className}`}>
-      {/* Invisible full text reserves exact layout space to prevent any shift */}
-      <span className="invisible select-none" aria-hidden="true">
+    <span
+      ref={ref}
+      aria-label={text}
+      className={`inline-grid align-baseline whitespace-nowrap ${className}`}
+    >
+      {/* Invisible full text occupies exact same grid cell so typing stays on one line with zero shift */}
+      <span
+        className="col-start-1 row-start-1 invisible select-none whitespace-nowrap"
+        aria-hidden="true"
+      >
         {text}
       </span>
-      <span className="absolute inset-0 inline-flex items-center" aria-hidden="true">
+      <span
+        className="col-start-1 row-start-1 inline-flex items-center whitespace-nowrap"
+        aria-hidden="true"
+      >
         <span>{text.slice(0, count)}</span>
         {started && !done && (
           <span
-            className={`ml-[2px] inline-block h-[1em] w-[1.8px] animate-pulse ${cursorClassName}`}
+            className={`ml-[2px] inline-block h-[0.92em] w-[1.8px] shrink-0 animate-pulse ${cursorClassName}`}
           />
         )}
       </span>
