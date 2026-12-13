@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Geist, Geist_Mono, Instrument_Serif } from 'next/font/google';
 import { ScryProviders } from '@/components/providers/ScryProviders';
+import { buildScryMetadata, SCRY_SITE_URL } from '@/lib/og';
 import './globals.css';
 
 const geistSans = Geist({
@@ -23,9 +24,15 @@ const instrumentSerif = Instrument_Serif({
 });
 
 export const metadata: Metadata = {
-  title: 'Scry | See Beyond the Signal',
-  description:
-    'Verifiable market intelligence network combining independent analysts, live CoinGecko evidence, and permanent public verification records.',
+  metadataBase: new URL(SCRY_SITE_URL),
+  ...buildScryMetadata({
+    title: 'Scry | See Beyond the Signal',
+    ogTitle: 'See Beyond the Signal.',
+    eyebrow: 'VERIFIABLE MARKET INTELLIGENCE',
+    description:
+      'Independent analyst councils, frozen CoinGecko market evidence, and permanent public verification on Solana.',
+    path: '/',
+  }),
 };
 
 const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('scry_theme');if(t==='dark'){document.documentElement.classList.add('dark');document.documentElement.setAttribute('data-theme','dark');}}catch(e){}})();`;
