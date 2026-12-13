@@ -72,6 +72,6 @@ jobs:
           NEXT_PUBLIC_SOLANA_NETWORK: devnet
           NEXT_PUBLIC_SOLANA_RPC_URL: https://api.devnet.solana.com
           NEXT_PUBLIC_SOLANA_PROGRAM_ID: CGjG8LVawxkN6bQpu9e1tMNirdKasqBDcgqQ8W4rzrMF
-          NEXT_PUBLIC_PRIVY_APP_ID: ci-placeholder-privy-id
+          NEXT_PUBLIC_PRIVY_APP_ID: ""
           NEXT_TELEMETRY_DISABLED: "1"
         run: pnpm --filter @scry/web build
