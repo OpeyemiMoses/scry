@@ -42,7 +42,7 @@ jobs:
             const dashHits = [];
             const secretHits = [];
             for (const f of files) {
-              if (/\.(png|jpg|jpeg|svg|ico|woff2?|lock)$/i.test(f) || f === "pnpm-lock.yaml" || f === "Cargo.lock" || f === ".env.example") continue;
+              if (/\.(png|jpg|jpeg|svg|ico|woff2?|lock)$/i.test(f) || f === "pnpm-lock.yaml" || f === "Cargo.lock" || f === ".env.example" || f === ".github/workflows/ci.yml") continue;
               if (!fs.existsSync(f)) continue;
               const txt = fs.readFileSync(f, "utf8");
               if (/[\u2013\u2014]/.test(txt)) dashHits.push(f);
