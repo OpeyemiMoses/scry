@@ -36,17 +36,17 @@ import { requireAuth } from '../middleware/auth.js';
 
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
-function extractFirstNameFromEmail(email?: string | null, fallbackName?: string | null): string {
+function extractFirstName(googleName?: string | null, email?: string | null): string {
+  if (googleName && googleName.trim()) {
+    const first = googleName.trim().split(/\s+/)[0] || googleName.trim();
+    return first.charAt(0).toUpperCase() + first.slice(1);
+  }
   if (email && email.includes('@')) {
     const localPart = email.split('@')[0] || '';
     const firstToken = localPart.split(/[._+\-\d]+/).filter(Boolean)[0] || localPart;
     if (firstToken.length >= 2) {
       return firstToken.charAt(0).toUpperCase() + firstToken.slice(1).toLowerCase();
     }
-  }
-  if (fallbackName && fallbackName.trim()) {
-    const first = fallbackName.trim().split(/\s+/)[0] || fallbackName.trim();
-    return first.charAt(0).toUpperCase() + first.slice(1);
   }
   return 'Researcher';
 }
@@ -335,7 +335,8 @@ export async function registerAuthRoutes(app: FastifyInstance) {
       }
     }
 
-    const firstName = extractFirstNameFromEmail(normalizedEmail, privyUser.google?.name);
+    const googleProfileName = privyUser.google?.name || null;
+    const firstName = extractFirstName(googleProfileName, normalizedEmail);
 
     // Find existing global Scry user by email or linked Solana wallet
     let userRow = normalizedEmail
@@ -380,7 +381,7 @@ export async function registerAuthRoutes(app: FastifyInstance) {
       await db.update(users).set({ email: normalizedEmail }).where(eq(users.id, userRow.id));
     }
 
-    // Keep profile display name aligned with first name from email when available
+    // Keep profile display name aligned with Google profile first name when available
     const [existingProfile] = await db
       .select()
       .from(userProfiles)
@@ -393,13 +394,16 @@ export async function registerAuthRoutes(app: FastifyInstance) {
         displayName: firstName,
       });
     } else if (
-      normalizedEmail &&
-      (existingProfile.displayName.startsWith('Researcher') || !existingProfile.displayName)
+      googleProfileName ||
+      (normalizedEmail &&
+        (existingProfile.displayName.startsWith('Researcher') || !existingProfile.displayName))
     ) {
-      await db
-        .update(userProfiles)
-        .set({ displayName: firstName })
-        .where(eq(userProfiles.userId, userRow.id));
+      if (existingProfile.displayName !== firstName) {
+        await db
+          .update(userProfiles)
+          .set({ displayName: firstName })
+          .where(eq(userProfiles.userId, userRow.id));
+      }
     }
 
     // Link dedicated Solana wallet globally to this Scry user

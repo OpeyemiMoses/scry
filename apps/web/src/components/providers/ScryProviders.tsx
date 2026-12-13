@@ -52,6 +52,9 @@ interface ScryAuthContextValue {
   loading: boolean;
   ready: boolean;
   authenticated: boolean;
+  guestMode: boolean;
+  enterGuestMode: () => void;
+  exitGuestMode: () => void;
   syncing: boolean;
   syncError: string | null;
   walletAddress: string | null;
@@ -85,20 +88,27 @@ const solanaConnectors = toSolanaWalletConnectors({
   shouldAutoConnect: true,
 });
 
+const GUEST_MODE_KEY = 'scry_guest_mode';
+
 function extractFirstName(
-  email?: string | null,
-  fallbackDisplay?: string | null
+  googleName?: string | null,
+  fallbackDisplay?: string | null,
+  email?: string | null
 ): string {
+  if (googleName && googleName.trim()) {
+    const first = googleName.trim().split(/\s+/)[0] || googleName.trim();
+    return first.charAt(0).toUpperCase() + first.slice(1);
+  }
+  if (fallbackDisplay && fallbackDisplay.trim() && !fallbackDisplay.startsWith('Researcher')) {
+    const first = fallbackDisplay.trim().split(/\s+/)[0] || fallbackDisplay.trim();
+    return first.charAt(0).toUpperCase() + first.slice(1);
+  }
   if (email && email.includes('@')) {
     const local = email.split('@')[0] || '';
     const token = local.split(/[._+\-\d]+/).filter(Boolean)[0] || local;
     if (token.length >= 2) {
       return token.charAt(0).toUpperCase() + token.slice(1).toLowerCase();
     }
-  }
-  if (fallbackDisplay && fallbackDisplay.trim()) {
-    const first = fallbackDisplay.trim().split(/\s+/)[0] || fallbackDisplay.trim();
-    return first.charAt(0).toUpperCase() + first.slice(1);
   }
   return 'Researcher';
 }
@@ -119,10 +129,39 @@ function ScryPrivyAuthBridge({ children }: { children: ReactNode }) {
 
   const [scryUser, setScryUser] = useState<ScryUser | null>(null);
   const [backendFirstName, setBackendFirstName] = useState<string | null>(null);
+  const [guestMode, setGuestMode] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
   const lastSyncKeyRef = useRef<string | null>(null);
   const autoCreateAttemptedRef = useRef(false);
+
+  useEffect(() => {
+    try {
+      if (typeof window !== 'undefined' && window.sessionStorage.getItem(GUEST_MODE_KEY) === '1') {
+        setGuestMode(true);
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  }, []);
+
+  const enterGuestMode = useCallback(() => {
+    setGuestMode(true);
+    try {
+      window.sessionStorage.setItem(GUEST_MODE_KEY, '1');
+    } catch {
+      // Ignore storage access errors
+    }
+  }, []);
+
+  const exitGuestMode = useCallback(() => {
+    setGuestMode(false);
+    try {
+      window.sessionStorage.removeItem(GUEST_MODE_KEY);
+    } catch {
+      // Ignore storage access errors
+    }
+  }, []);
 
   const privyEmail = useMemo(() => {
     return privyUser?.email?.address || privyUser?.google?.email || null;
@@ -232,13 +271,16 @@ function ScryPrivyAuthBridge({ children }: { children: ReactNode }) {
       return;
     }
 
-    const syncKey = `${privyUser?.id || 'anon'}:${linkedSolanaAddress || 'pending'}:${privyEmail || ''}`;
+    const syncKey = `${privyUser?.id || 'anon'}:${linkedSolanaAddress || 'pending'}:${privyEmail || ''}:${privyUser?.google?.name || ''}`;
+    if (guestMode) {
+      exitGuestMode();
+    }
     if (lastSyncKeyRef.current === syncKey && scryUser && getStoredToken()) {
       return;
     }
     lastSyncKeyRef.current = syncKey;
     void syncWithBackend();
-  }, [ready, authenticated, privyUser?.id, linkedSolanaAddress, privyEmail, scryUser, syncWithBackend]);
+  }, [ready, authenticated, privyUser?.id, privyUser?.google?.name, linkedSolanaAddress, privyEmail, scryUser, guestMode, exitGuestMode, syncWithBackend]);
 
   const refreshUser = useCallback(async () => {
     if (!authenticated) {
@@ -331,21 +373,28 @@ function ScryPrivyAuthBridge({ children }: { children: ReactNode }) {
     }
     lastSyncKeyRef.current = null;
     autoCreateAttemptedRef.current = false;
+    exitGuestMode();
     setStoredToken(null);
     setScryUser(null);
     setBackendFirstName(null);
     setSyncError(null);
     await privyLogout();
-  }, [privyLogout]);
+  }, [privyLogout, exitGuestMode]);
 
   const resolvedEmail = privyEmail || scryUser?.email || null;
   const resolvedFirstName = useMemo(() => {
-    if (resolvedEmail) {
-      return extractFirstName(resolvedEmail, privyUser?.google?.name || scryUser?.displayName);
+    if (privyUser?.google?.name) {
+      return extractFirstName(privyUser.google.name, null, resolvedEmail);
     }
-    if (backendFirstName) return backendFirstName;
-    return extractFirstName(null, privyUser?.google?.name || scryUser?.profile?.displayName || scryUser?.displayName);
-  }, [resolvedEmail, backendFirstName, privyUser?.google?.name, scryUser?.profile?.displayName, scryUser?.displayName]);
+    if (backendFirstName && !backendFirstName.startsWith('Researcher')) {
+      return backendFirstName;
+    }
+    return extractFirstName(
+      null,
+      scryUser?.profile?.displayName || scryUser?.displayName,
+      resolvedEmail
+    );
+  }, [privyUser?.google?.name, backendFirstName, scryUser?.profile?.displayName, scryUser?.displayName, resolvedEmail]);
 
   const loading = !ready || (authenticated && syncing && !scryUser);
 
@@ -357,6 +406,9 @@ function ScryPrivyAuthBridge({ children }: { children: ReactNode }) {
       loading,
       ready,
       authenticated,
+      guestMode,
+      enterGuestMode,
+      exitGuestMode,
       syncing,
       syncError,
       walletAddress: linkedSolanaAddress,
@@ -381,6 +433,9 @@ function ScryPrivyAuthBridge({ children }: { children: ReactNode }) {
       loading,
       ready,
       authenticated,
+      guestMode,
+      enterGuestMode,
+      exitGuestMode,
       syncing,
       syncError,
       linkedSolanaAddress,
@@ -409,6 +464,9 @@ function FallbackUnconfiguredAuth({ children }: { children: ReactNode }) {
       loading: false,
       ready: true,
       authenticated: false,
+      guestMode: false,
+      enterGuestMode: () => undefined,
+      exitGuestMode: () => undefined,
       syncing: false,
       syncError: 'Privy App ID is not configured.',
       walletAddress: null,

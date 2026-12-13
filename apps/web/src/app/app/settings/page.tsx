@@ -15,6 +15,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { AppShell } from '@/components/app/AppShell';
+import { StatePanel } from '@/components/app/StatePanel';
 import { ScryButton } from '@/components/ScryButton';
 import { ScryCard } from '@/components/ScryCard';
 import { useScryAuth } from '@/components/providers/ScryProviders';
@@ -33,6 +34,7 @@ export default function AppSettingsPage() {
     walletName,
     createDedicatedWallet,
     exportSolanaWallet,
+    loginWithPrivy,
     logout,
   } = useScryAuth();
   const { theme, setTheme } = useScryTheme();
@@ -95,7 +97,7 @@ export default function AppSettingsPage() {
       title="Settings"
       subtitle="Appearance preferences, dedicated Solana wallet export, and global Scry account details."
     >
-      {/* Strictly render nothing if unauthenticated (AppShell also gates /app/* behind Privy sign-in) */}
+      {/* Strictly show zero settings controls (not even theme switch) when not signed in */}
       {authenticated ? (
         <div className="max-w-[700px] space-y-6">
           {/* Appearance & Theme Card */}
@@ -320,7 +322,19 @@ export default function AppSettingsPage() {
             </div>
           </ScryCard>
         </div>
-      ) : null}
+      ) : (
+        <StatePanel
+          mascotState="wink"
+          title="Sign in to access Settings"
+          description="You are currently browsing as a guest. Sign in with Privy to manage appearance, export your dedicated Solana wallet, and view account details."
+          action={
+            <ScryButton type="button" variant="primary" size="sm" onClick={loginWithPrivy}>
+              <ShieldCheck className="h-4 w-4" />
+              <span>Login with Privy</span>
+            </ScryButton>
+          }
+        />
+      )}
     </AppShell>
   );
 }

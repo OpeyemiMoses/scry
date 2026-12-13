@@ -77,7 +77,7 @@ interface ReputationData {
 
 export function DashboardClient() {
   const router = useRouter();
-  const { user, firstName } = useScryAuth();
+  const { user, firstName, authenticated, loginWithPrivy } = useScryAuth();
 
   const [markets, setMarkets] = useState<LiveMarketAsset[]>([]);
   const [globalData, setGlobalData] = useState<GlobalMarketData['data'] | null>(null);
@@ -149,7 +149,9 @@ export function DashboardClient() {
     router.push(`/app/research/new?${params.toString()}`);
   };
 
-  const researcherName = firstName || 'Researcher';
+  const greetingLine = authenticated
+    ? `Welcome back, ${firstName || 'Researcher'}`
+    : 'Welcome, Guest';
 
   const globalCap = globalData?.total_market_cap?.usd ?? null;
   const globalVol = globalData?.total_volume?.usd ?? null;
@@ -176,7 +178,7 @@ export function DashboardClient() {
                   <WriteInText text="Live Market Intelligence" immediate speedMs={24} />
                 </div>
                 <h1 className="text-[26px] font-semibold tracking-[-0.03em] text-[#0D3B22] sm:text-[32px]">
-                  <RiseInText immediate baseDelay={60} lines={[`Welcome back, ${researcherName}`]} />
+                  <RiseInText immediate baseDelay={60} lines={[greetingLine]} />
                 </h1>
                 <p className="text-[14.5px] leading-relaxed text-[#556B5E]">
                   Inspect live market evidence, launch an independent Analyst Council review, publish verified dossiers, and track forecast outcomes.
@@ -534,6 +536,7 @@ export function DashboardClient() {
                   </ScryButton>
                 </div>
 
+                {authenticated ? (
                   <div className="mt-4 grid grid-cols-2 gap-3">
                     <div className="rounded-[14px] bg-[#F8F9F8] p-3.5">
                       <div className="text-[11px] text-[#64786C]">Calibration Score</div>
@@ -551,6 +554,23 @@ export function DashboardClient() {
                       Active forecasts: <strong className="text-[#0D3B22]">{reputation?.unresolvedCount ?? 0}</strong>. Accuracy updates automatically upon market resolution.
                     </div>
                   </div>
+                ) : (
+                  <div className="mt-4 space-y-3 text-[13px] text-[#556B5E]">
+                    <p>
+                      Browsing as a guest. Sign in with Privy to build a verified track record and publish dossiers on Solana.
+                    </p>
+                    <ScryButton
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      onClick={loginWithPrivy}
+                      className="w-full rounded-[14px]"
+                    >
+                      <ShieldCheck className="h-4 w-4" />
+                      <span>Login with Privy</span>
+                    </ScryButton>
+                  </div>
+                )}
               </ScryCard>
 
               {/* Watchlists & Alerts */}

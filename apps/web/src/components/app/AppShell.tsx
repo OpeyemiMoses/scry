@@ -103,6 +103,8 @@ export function AppShell({
     email,
     ready,
     authenticated,
+    guestMode,
+    enterGuestMode,
     loading: authLoading,
     syncError,
     loginWithPrivy,
@@ -155,8 +157,8 @@ export function AppShell({
     );
   }
 
-  // Focused Privy Login Screen when user clicks "Open App" while unauthenticated
-  if (!authenticated) {
+  // Focused Privy Login Screen when user clicks "Open App" while unauthenticated and not in guest mode
+  if (!authenticated && !guestMode) {
     return (
       <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#FAFAFA] px-4 py-12 text-[#122119]">
         <div
@@ -195,7 +197,7 @@ export function AppShell({
               </div>
             )}
 
-            <div className="mt-7">
+            <div className="mt-7 space-y-3.5">
               <ScryButton
                 type="button"
                 variant="primary"
@@ -207,6 +209,18 @@ export function AppShell({
                 <span>Login with Privy</span>
                 <ArrowRight className="h-4 w-4" />
               </ScryButton>
+
+              <div className="flex justify-center pt-1">
+                <ScryButton
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={enterGuestMode}
+                >
+                  <span>View as Guest</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </ScryButton>
+              </div>
             </div>
 
             <div className="mt-6 flex items-center justify-center gap-2 text-[12px] text-[#64786C]">
@@ -278,14 +292,25 @@ export function AppShell({
               <span>New Inquiry</span>
             </ScryButton>
 
-            <Link
-              href="/app/settings"
-              title={email || firstName}
-              className="inline-flex h-10 items-center gap-2 rounded-[14px] border border-[#E6EAE7] bg-white px-3 text-[12.5px] font-semibold text-[#0D3B22] transition-colors hover:border-[#16A34A]"
-            >
-              <ShieldCheck className="h-4 w-4 text-[#16A34A]" />
-              <span className="max-w-[130px] truncate">{firstName}</span>
-            </Link>
+            {authenticated ? (
+              <Link
+                href="/app/settings"
+                title={email || firstName}
+                className="inline-flex h-10 items-center gap-2 rounded-[14px] border border-[#E6EAE7] bg-white px-3 text-[12.5px] font-semibold text-[#0D3B22] transition-colors hover:border-[#16A34A]"
+              >
+                <ShieldCheck className="h-4 w-4 text-[#16A34A]" />
+                <span className="max-w-[130px] truncate">{firstName}</span>
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={loginWithPrivy}
+                className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-[14px] border border-[#E6EAE7] bg-white px-3.5 text-[12.5px] font-semibold text-[#0D3B22] transition-colors hover:border-[#16A34A] hover:bg-[#F8F9F8]"
+              >
+                <ShieldCheck className="h-4 w-4 text-[#16A34A]" />
+                <span>Login with Privy</span>
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -373,20 +398,34 @@ export function AppShell({
             </nav>
           )}
 
-          {/* Dedicated Log Out Action Pinned at Bottom of Side Nav */}
+          {/* Dedicated Log Out or Sign In Action Pinned at Bottom of Side Nav */}
           <div className="border-t border-[#ECEFEF] p-2.5">
-            <button
-              type="button"
-              disabled={loggingOut}
-              onClick={() => void handleLogout()}
-              title={collapsed ? 'Log out' : undefined}
-              className={`flex w-full cursor-pointer items-center gap-3 rounded-[12px] px-2.5 py-2.5 text-[13.5px] font-medium text-[#B63B37] transition-colors hover:bg-[#FDEEEE] disabled:opacity-60 ${
-                collapsed ? 'justify-center' : ''
-              }`}
-            >
-              <LogOut className="h-4 w-4 shrink-0" />
-              {!collapsed && <span>{loggingOut ? 'Logging out...' : 'Log out'}</span>}
-            </button>
+            {authenticated ? (
+              <button
+                type="button"
+                disabled={loggingOut}
+                onClick={() => void handleLogout()}
+                title={collapsed ? 'Log out' : undefined}
+                className={`flex w-full cursor-pointer items-center gap-3 rounded-[12px] px-2.5 py-2.5 text-[13.5px] font-medium text-[#B63B37] transition-colors hover:bg-[#FDEEEE] disabled:opacity-60 ${
+                  collapsed ? 'justify-center' : ''
+                }`}
+              >
+                <LogOut className="h-4 w-4 shrink-0" />
+                {!collapsed && <span>{loggingOut ? 'Logging out...' : 'Log out'}</span>}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={loginWithPrivy}
+                title={collapsed ? 'Login with Privy' : undefined}
+                className={`flex w-full cursor-pointer items-center gap-3 rounded-[12px] px-2.5 py-2.5 text-[13.5px] font-semibold text-[#15803D] transition-colors hover:bg-[#EAF8EE] ${
+                  collapsed ? 'justify-center' : ''
+                }`}
+              >
+                <ShieldCheck className="h-4 w-4 shrink-0" />
+                {!collapsed && <span>Login with Privy</span>}
+              </button>
+            )}
           </div>
         </aside>
 
@@ -448,15 +487,29 @@ export function AppShell({
               </div>
 
               <div className="mt-4 border-t border-[#ECEFEF] pt-3">
-                <button
-                  type="button"
-                  disabled={loggingOut}
-                  onClick={() => void handleLogout()}
-                  className="flex w-full cursor-pointer items-center gap-3 rounded-[12px] px-3 py-2.5 text-[13.5px] font-medium text-[#B63B37] hover:bg-[#FDEEEE] disabled:opacity-60"
-                >
-                  <LogOut className="h-4 w-4 shrink-0" />
-                  <span>{loggingOut ? 'Logging out...' : 'Log out'}</span>
-                </button>
+                {authenticated ? (
+                  <button
+                    type="button"
+                    disabled={loggingOut}
+                    onClick={() => void handleLogout()}
+                    className="flex w-full cursor-pointer items-center gap-3 rounded-[12px] px-3 py-2.5 text-[13.5px] font-medium text-[#B63B37] hover:bg-[#FDEEEE] disabled:opacity-60"
+                  >
+                    <LogOut className="h-4 w-4 shrink-0" />
+                    <span>{loggingOut ? 'Logging out...' : 'Log out'}</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileOpen(false);
+                      loginWithPrivy();
+                    }}
+                    className="flex w-full cursor-pointer items-center gap-3 rounded-[12px] px-3 py-2.5 text-[13.5px] font-semibold text-[#15803D] hover:bg-[#EAF8EE]"
+                  >
+                    <ShieldCheck className="h-4 w-4 shrink-0" />
+                    <span>Login with Privy</span>
+                  </button>
+                )}
               </div>
             </nav>
           </div>
