@@ -6,6 +6,7 @@ import { ArrowDownRight, ArrowUpRight, Plus, Star, Trash2, X } from 'lucide-reac
 import { AppShell } from '@/components/app/AppShell';
 import { StatePanel } from '@/components/app/StatePanel';
 import { AssetAvatar } from '@/components/AssetAvatar';
+import { AssetSearchPicker, type SelectedAsset } from '@/components/AssetSearchPicker';
 import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution';
 import { ScryButton } from '@/components/ScryButton';
 import { ScryCard } from '@/components/ScryCard';
@@ -25,24 +26,27 @@ interface Watchlist {
   items?: WatchlistItemEntry[];
 }
 
-const ASSET_CHOICES = [
-  { id: 'solana', label: 'Solana (SOL)' },
-  { id: 'bitcoin', label: 'Bitcoin (BTC)' },
-  { id: 'ethereum', label: 'Ethereum (ETH)' },
-  { id: 'jupiter-exchange-solana', label: 'Jupiter (JUP)' },
-  { id: 'raydium', label: 'Raydium (RAY)' },
-  { id: 'bonk', label: 'Bonk (BONK)' },
-  { id: 'chainlink', label: 'Chainlink (LINK)' },
-  { id: 'aave', label: 'Aave (AAVE)' },
-];
+const DEFAULT_ASSET: SelectedAsset = {
+  id: 'solana',
+  symbol: 'SOL',
+  name: 'Solana',
+  network: 'solana',
+};
+
+const DEFAULT_ADD_ASSET: SelectedAsset = {
+  id: 'bitcoin',
+  symbol: 'BTC',
+  name: 'Bitcoin',
+  network: 'bitcoin',
+};
 
 export default function AppWatchlistsPage() {
   const { user, loginWithPrivy } = useScryAuth();
   const [lists, setLists] = useState<Watchlist[]>([]);
   const [livePrices, setLivePrices] = useState<Record<string, LiveMarketAsset>>({});
   const [name, setName] = useState('');
-  const [assetId, setAssetId] = useState('solana');
-  const [addChoiceByList, setAddChoiceByList] = useState<Record<string, string>>({});
+  const [selectedAsset, setSelectedAsset] = useState<SelectedAsset>(DEFAULT_ASSET);
+  const [addChoiceByList, setAddChoiceByList] = useState<Record<string, SelectedAsset>>({});
   const [notice, setNotice] = useState<string | null>(null);
 
   const load = async () => {
@@ -85,7 +89,7 @@ export default function AppWatchlistsPage() {
       method: 'POST',
       body: JSON.stringify({
         name: name.trim() || 'Solana Core Assets',
-        items: [{ itemType: 'asset', itemId: assetId }],
+        items: [{ itemType: 'asset', itemId: selectedAsset.id }],
       }),
     });
     if (res.ok) {
@@ -98,19 +102,19 @@ export default function AppWatchlistsPage() {
   };
 
   const handleAddItem = async (w: Watchlist) => {
-    const chosen = addChoiceByList[w.id] || 'bitcoin';
+    const chosen = addChoiceByList[w.id] || DEFAULT_ADD_ASSET;
     const current = w.items || [];
-    if (current.some((i) => i.itemId === chosen)) {
-      setNotice(`${chosen.toUpperCase()} is already in "${w.name}".`);
+    if (current.some((i) => i.itemId === chosen.id)) {
+      setNotice(`${chosen.symbol} is already in "${w.name}".`);
       return;
     }
-    const updatedItems = [...current, { itemType: 'asset', itemId: chosen }];
+    const updatedItems = [...current, { itemType: 'asset', itemId: chosen.id }];
     const res = await clientApiFetch(`/api/v1/watchlists/${w.id}`, {
       method: 'PATCH',
       body: JSON.stringify({ items: updatedItems }),
     });
     if (res.ok) {
-      setNotice(`Added ${chosen.toUpperCase()} to "${w.name}".`);
+      setNotice(`Added ${chosen.name} (${chosen.symbol}) to "${w.name}".`);
       void load();
     }
   };
@@ -167,20 +171,10 @@ export default function AppWatchlistsPage() {
                   className="w-full rounded-[12px] border border-[#E6EAE7] bg-white px-3.5 py-2.5 text-[13.5px]"
                 />
               </label>
-              <label className="block space-y-1">
-                <span className="text-[12px] font-semibold text-[#0D3B22]">Starting Asset</span>
-                <select
-                  value={assetId}
-                  onChange={(e) => setAssetId(e.target.value)}
-                  className="w-full rounded-[12px] border border-[#E6EAE7] bg-white px-3.5 py-2.5 text-[13.5px]"
-                >
-                  {ASSET_CHOICES.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="space-y-1">
+                <span className="block text-[12px] font-semibold text-[#0D3B22]">Starting Asset</span>
+                <AssetSearchPicker value={selectedAsset} onChange={setSelectedAsset} />
+              </div>
               <ScryButton type="submit" variant="primary" size="sm" className="rounded-[14px]">
                 <Plus className="h-4 w-4" />
                 <span>Create Watchlist</span>
@@ -275,21 +269,17 @@ export default function AppWatchlistsPage() {
                   })}
                 </div>
 
-                {/* Add another asset to this watchlist */}
+                {/* Add any CoinGecko asset to this watchlist */}
                 <div className="flex flex-wrap items-center gap-2 border-t border-[#F0F2F1] pt-3">
-                  <select
-                    value={addChoiceByList[w.id] || 'bitcoin'}
-                    onChange={(e) =>
-                      setAddChoiceByList((prev) => ({ ...prev, [w.id]: e.target.value }))
-                    }
-                    className="flex-1 rounded-[10px] border border-[#E6EAE7] bg-white px-3 py-2 text-[12.5px]"
-                  >
-                    {ASSET_CHOICES.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.label}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="min-w-[200px] flex-1">
+                    <AssetSearchPicker
+                      compact
+                      value={addChoiceByList[w.id] || DEFAULT_ADD_ASSET}
+                      onChange={(asset) =>
+                        setAddChoiceByList((prev) => ({ ...prev, [w.id]: asset }))
+                      }
+                    />
+                  </div>
                   <ScryButton
                     type="button"
                     variant="soft"

@@ -6,6 +6,7 @@ import { ArrowRight, Check, FlaskConical, Lock, Users, Wallet } from 'lucide-rea
 import { ScryMascot } from '@scry/ui';
 import { AppShell } from '@/components/app/AppShell';
 import { AssetAvatar } from '@/components/AssetAvatar';
+import { AssetSearchPicker, type SelectedAsset } from '@/components/AssetSearchPicker';
 import { ScryButton } from '@/components/ScryButton';
 import { ScryCard } from '@/components/ScryCard';
 import { useScryAuth } from '@/components/providers/ScryProviders';
@@ -48,7 +49,18 @@ function NewResearchInner() {
   const [title, setTitle] = useState('');
   const [question, setQuestion] = useState(params.get('q') || '');
   const [category, setCategory] = useState(params.get('category') || 'directional_price');
-  const [primaryAssetId, setPrimaryAssetId] = useState(params.get('asset') || 'solana');
+  const initialAssetId = params.get('asset') || 'solana';
+  const presetMatch = PRESET_ASSETS.find((a) => a.id === initialAssetId);
+  const [selectedAsset, setSelectedAsset] = useState<SelectedAsset>(
+    presetMatch || {
+      id: initialAssetId,
+      symbol: (params.get('symbol') || initialAssetId).toUpperCase(),
+      name:
+        params.get('name') ||
+        initialAssetId.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+      network: 'solana',
+    }
+  );
   const [horizonDays, setHorizonDays] = useState(7);
   const [depth, setDepth] = useState('standard');
   const [visibility, setVisibility] = useState<'public' | 'private'>('public');
@@ -83,8 +95,12 @@ function NewResearchInner() {
     setError(null);
     setSubmitting(true);
     try {
-      const assetObj =
-        PRESET_ASSETS.find((a) => a.id === primaryAssetId) || PRESET_ASSETS[0]!;
+      const assetObj = {
+        id: selectedAsset.id,
+        symbol: selectedAsset.symbol.toUpperCase(),
+        name: selectedAsset.name,
+        network: selectedAsset.network || 'solana',
+      };
       const finalQuestion =
         question.trim() ||
         `What is the 7-day market structure and directional outlook for ${assetObj.name} (${assetObj.symbol}) based on current CoinGecko evidence?`;
@@ -267,25 +283,28 @@ function NewResearchInner() {
                 </p>
               </div>
 
-              <div className="space-y-2">
-                <span className="text-[12.5px] font-semibold text-[#0D3B22]">Primary Asset</span>
-                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+              <div className="space-y-2.5">
+                <span className="block text-[12.5px] font-semibold text-[#0D3B22]">
+                  Primary Asset (Search any of CoinGecko&apos;s 15,000+ tokens)
+                </span>
+                <AssetSearchPicker value={selectedAsset} onChange={setSelectedAsset} />
+                <div className="grid grid-cols-2 gap-2.5 pt-1 sm:grid-cols-3">
                   {PRESET_ASSETS.map((a) => (
                     <button
                       key={a.id}
                       type="button"
-                      onClick={() => setPrimaryAssetId(a.id)}
-                      className={`flex items-center justify-between rounded-[14px] border px-3.5 py-3 text-left transition-all ${
-                        primaryAssetId === a.id
+                      onClick={() => setSelectedAsset(a)}
+                      className={`flex cursor-pointer items-center justify-between rounded-[14px] border px-3.5 py-2.5 text-left transition-all ${
+                        selectedAsset.id === a.id
                           ? 'border-[#16A34A] bg-[#EAF8EE] text-[#0D3B22]'
                           : 'border-[#E6EAE7] bg-white text-[#4A6355] hover:border-[#B9DFC4]'
                       }`}
                     >
                       <span className="inline-flex items-center gap-2.5">
-                        <AssetAvatar id={a.id} symbol={a.symbol} name={a.name} size={24} />
-                        <span className="font-semibold text-[13.5px]">{a.name}</span>
+                        <AssetAvatar id={a.id} symbol={a.symbol} name={a.name} size={22} />
+                        <span className="font-semibold text-[13px]">{a.name}</span>
                       </span>
-                      <span className="font-mono text-[11px] font-semibold text-[#15803D]">{a.symbol}</span>
+                      <span className="font-mono text-[10.5px] font-semibold text-[#15803D]">{a.symbol}</span>
                     </button>
                   ))}
                 </div>
@@ -486,7 +505,7 @@ function NewResearchInner() {
             <dl className="space-y-2.5 border-t border-[#DFECE2] pt-4 text-[13px]">
               <div className="flex justify-between gap-3">
                 <dt className="text-[#5A7063]">Asset</dt>
-                <dd className="font-mono font-semibold uppercase text-[#0D3B22]">{primaryAssetId}</dd>
+                <dd className="font-mono font-semibold uppercase text-[#0D3B22]">{selectedAsset.name} ({selectedAsset.symbol})</dd>
               </div>
               <div className="flex justify-between gap-3">
                 <dt className="text-[#5A7063]">Category</dt>

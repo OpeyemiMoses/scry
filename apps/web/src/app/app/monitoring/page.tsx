@@ -6,6 +6,7 @@ import { AppShell } from '@/components/app/AppShell';
 import { StatePanel } from '@/components/app/StatePanel';
 import { ScryButton } from '@/components/ScryButton';
 import { ScryCard } from '@/components/ScryCard';
+import { AssetSearchPicker, type SelectedAsset } from '@/components/AssetSearchPicker';
 import { PrivyMark } from '@/components/PrivyLogo';
 import { useScryAuth } from '@/components/providers/ScryProviders';
 import { clientApiFetch } from '@/lib/client-api';
@@ -23,7 +24,12 @@ interface SavedAlert {
 export default function AppMonitoringPage() {
   const { user, loginWithPrivy } = useScryAuth();
   const [alerts, setAlerts] = useState<SavedAlert[]>([]);
-  const [assetId, setAssetId] = useState('solana');
+  const [selectedAsset, setSelectedAsset] = useState<SelectedAsset>({
+    id: 'solana',
+    symbol: 'SOL',
+    name: 'Solana',
+    network: 'solana',
+  });
   const [alertType, setAlertType] = useState('price_above');
   const [threshold, setThreshold] = useState('220');
   const [notice, setNotice] = useState<string | null>(null);
@@ -53,7 +59,7 @@ export default function AppMonitoringPage() {
       method: 'POST',
       body: JSON.stringify({
         targetType: 'asset',
-        targetId: assetId,
+        targetId: selectedAsset.id,
         alertType,
         channels: ['in_app'],
         condition: { threshold: Number(threshold) || 220 },
@@ -61,7 +67,7 @@ export default function AppMonitoringPage() {
     });
     if (res.ok) {
       setNotice(
-        `Alert armed for ${assetId.toUpperCase()} (${alertType.replace(/_/g, ' ')} $${threshold}).`
+        `Alert armed for ${selectedAsset.name} (${selectedAsset.symbol}) (${alertType.replace(/_/g, ' ')} $${threshold}).`
       );
       void load();
     } else {
@@ -101,19 +107,11 @@ export default function AppMonitoringPage() {
               <span>Create Monitoring Alert</span>
             </div>
             <form onSubmit={handleCreateAlert} className="mt-4 space-y-4">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <select
-                  value={assetId}
-                  onChange={(e) => setAssetId(e.target.value)}
-                  className="rounded-[12px] border border-[#E6EAE7] bg-white px-3 py-2.5 text-[13px]"
-                >
-                  <option value="solana">Solana (SOL)</option>
-                  <option value="bitcoin">Bitcoin (BTC)</option>
-                  <option value="ethereum">Ethereum (ETH)</option>
-                  <option value="jupiter-exchange-solana">Jupiter (JUP)</option>
-                  <option value="raydium">Raydium (RAY)</option>
-                  <option value="bonk">Bonk (BONK)</option>
-                </select>
+              <div className="space-y-1">
+                <span className="block text-[12px] font-semibold text-[#0D3B22]">Asset (All CoinGecko Tokens)</span>
+                <AssetSearchPicker value={selectedAsset} onChange={setSelectedAsset} />
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <select
                   value={alertType}
                   onChange={(e) => setAlertType(e.target.value)}

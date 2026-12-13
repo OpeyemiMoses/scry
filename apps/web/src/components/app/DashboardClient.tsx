@@ -24,6 +24,7 @@ import { MarketChart } from '@/components/app/MarketChart';
 import { StatePanel } from '@/components/app/StatePanel';
 import { SkeletonDashboard } from '@/components/ScrySkeleton';
 import { AssetAvatar } from '@/components/AssetAvatar';
+import { AssetSearchPicker, type SelectedAsset } from '@/components/AssetSearchPicker';
 import { ScryButton } from '@/components/ScryButton';
 import { ScryCard } from '@/components/ScryCard';
 import { PrivyMark } from '@/components/PrivyLogo';
@@ -95,7 +96,12 @@ export function DashboardClient() {
   });
 
   const [quickQuestion, setQuickQuestion] = useState('');
-  const [quickAsset, setQuickAsset] = useState('solana');
+  const [quickAsset, setQuickAsset] = useState<SelectedAsset>({
+    id: 'solana',
+    symbol: 'SOL',
+    name: 'Solana',
+    network: 'solana',
+  });
   const [quickCategory, setQuickCategory] = useState('directional_price');
 
   useEffect(() => {
@@ -145,7 +151,9 @@ export function DashboardClient() {
     e.preventDefault();
     const params = new URLSearchParams();
     if (quickQuestion.trim()) params.set('q', quickQuestion.trim());
-    params.set('asset', quickAsset);
+    params.set('asset', quickAsset.id);
+    params.set('symbol', quickAsset.symbol);
+    params.set('name', quickAsset.name);
     params.set('category', quickCategory);
     router.push(`/app/research/new?${params.toString()}`);
   };
@@ -326,21 +334,10 @@ export function DashboardClient() {
                   </label>
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <label className="block space-y-1">
-                      <span className="text-[12px] font-semibold text-[#0D3B22]">Primary Asset</span>
-                      <select
-                        value={quickAsset}
-                        onChange={(e) => setQuickAsset(e.target.value)}
-                        className="w-full rounded-[12px] border border-[#E6EAE7] bg-white px-3 py-2.5 text-[13px] font-medium text-[#122119] focus:border-[#16A34A] focus:outline-none"
-                      >
-                        <option value="solana">Solana (SOL)</option>
-                        <option value="bitcoin">Bitcoin (BTC)</option>
-                        <option value="ethereum">Ethereum (ETH)</option>
-                        <option value="jupiter-exchange-solana">Jupiter (JUP)</option>
-                        <option value="bonk">Bonk (BONK)</option>
-                        <option value="raydium">Raydium (RAY)</option>
-                      </select>
-                    </label>
+                    <div className="space-y-1">
+                      <span className="block text-[12px] font-semibold text-[#0D3B22]">Primary Asset</span>
+                      <AssetSearchPicker value={quickAsset} onChange={setQuickAsset} />
+                    </div>
 
                     <label className="block space-y-1">
                       <span className="text-[12px] font-semibold text-[#0D3B22]">Decision Type</span>
@@ -364,8 +361,8 @@ export function DashboardClient() {
                       <FlaskConical className="h-4 w-4" />
                       <span>Configure Council</span>
                     </ScryButton>
-                    <ScryButton href={`/markets/${quickAsset}`} variant="secondary" size="sm">
-                      <span>Inspect {quickAsset.toUpperCase()} first</span>
+                    <ScryButton href={`/markets/${quickAsset.id}`} variant="secondary" size="sm">
+                      <span>Inspect {quickAsset.symbol.toUpperCase()} first</span>
                       <ArrowRight className="h-3.5 w-3.5" />
                     </ScryButton>
                   </div>

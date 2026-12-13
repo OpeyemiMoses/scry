@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Plus, Target } from 'lucide-react';
 import { AppShell } from '@/components/app/AppShell';
+import { AssetSearchPicker, type SelectedAsset } from '@/components/AssetSearchPicker';
 import { ScryButton } from '@/components/ScryButton';
 import { ScryCard } from '@/components/ScryCard';
 import { useScryAuth } from '@/components/providers/ScryProviders';
@@ -22,7 +23,12 @@ export default function AppForecastsPage() {
   const { user, openAuthModal } = useScryAuth();
   const [forecasts, setForecasts] = useState<ForecastItem[]>([]);
   const [subject, setSubject] = useState('');
-  const [assetId, setAssetId] = useState('solana');
+  const [selectedAsset, setSelectedAsset] = useState<SelectedAsset>({
+    id: 'solana',
+    symbol: 'SOL',
+    name: 'Solana',
+    network: 'solana',
+  });
   const [targetPrice, setTargetPrice] = useState('200');
   const [confidence, setConfidence] = useState('0.68');
   const [horizonDays, setHorizonDays] = useState('7');
@@ -45,13 +51,11 @@ export default function AppForecastsPage() {
       return;
     }
     setNotice(null);
-    const assetMetaMap: Record<string, { symbol: string; name: string; network: string }> = {
-      solana: { symbol: 'SOL', name: 'Solana', network: 'solana' },
-      bitcoin: { symbol: 'BTC', name: 'Bitcoin', network: 'bitcoin' },
-      ethereum: { symbol: 'ETH', name: 'Ethereum', network: 'ethereum' },
-      'jupiter-exchange-solana': { symbol: 'JUP', name: 'Jupiter', network: 'solana' },
+    const meta = {
+      symbol: selectedAsset.symbol.toUpperCase(),
+      name: selectedAsset.name,
+      network: selectedAsset.network || 'solana',
     };
-    const meta = assetMetaMap[assetId] || { symbol: assetId.toUpperCase(), name: assetId, network: 'solana' };
     const days = Math.max(1, Number(horizonDays) || 7);
     const horizonSeconds = days * 24 * 60 * 60;
     const resolutionAt = new Date(Date.now() + horizonSeconds * 1000).toISOString();
@@ -61,8 +65,15 @@ export default function AppForecastsPage() {
     const res = await clientApiFetch('/api/v1/forecasts', {
       method: 'POST',
       body: JSON.stringify({
-        subject: subject.trim() || `Will ${meta.symbol} trade above $${targetNum} within ${days} days?`,
-        asset: { coingeckoId: assetId, symbol: meta.symbol, name: meta.name, network: meta.network },
+        subject:
+          subject.trim() ||
+          `Will ${meta.name} (${meta.symbol}) trade above $${targetNum} within ${days} days?`,
+        asset: {
+          coingeckoId: selectedAsset.id,
+          symbol: meta.symbol,
+          name: meta.name,
+          network: meta.network,
+        },
         forecastType: 'absolute_price',
         decisionType: 'directional_price',
         targetValue: targetNum,
@@ -73,7 +84,7 @@ export default function AppForecastsPage() {
         confidence: prob,
         successCriteria: { operator: 'gte', thresholdUsd: targetNum, source: 'coingecko' },
         failureCriteria: { operator: 'lt', thresholdUsd: targetNum, source: 'coingecko' },
-        evaluationMethodology: `Resolve against CoinGecko USD spot price for ${meta.name} (${assetId}) at resolution timestamp.`,
+        evaluationMethodology: `Resolve against CoinGecko USD spot price for ${meta.name} (${selectedAsset.id}) at resolution timestamp.`,
       }),
     });
 
@@ -89,10 +100,10 @@ export default function AppForecastsPage() {
   return (
     <AppShell
       title="Forecast Management"
-      subtitle="Publish measurable forecasts with locked evaluation criteria and track CoinGecko outcome resolutions."
+      subtitle="Publish measurable forecasts on any CoinGecko asset with locked evaluation criteria."
     >
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[0.9fr_1.1fr]">
-        <ScryCard hoverable={false}>
+        <ScryCard hoverable={false} className="self-start">
           <h2 className="text-[17px] font-semibold text-[#0D3B22]">Create Structured Forecast</h2>
           <form onSubmit={handleCreate} className="mt-4 space-y-3.5">
             <label className="block space-y-1">
@@ -102,32 +113,50 @@ export default function AppForecastsPage() {
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
                 placeholder="Will SOL trade above $200 within 7 days?"
-                className="w-full rounded-[12px] border border-[#D6E4DA] bg-white px-3.5 py-2.5 text-[13.5px]"
+                className="w-full rounded-[12px] border border-[#E6EAE7] bg-white px-3.5 py-2.5 text-[13.5px]"
               />
             </label>
-            <div className="grid grid-cols-2 gap-3">
-              <label className="block space-y-1">
-                <span className="text-[12px] font-semibold text-[#0D3B22]">Asset</span>
-                <select value={assetId} onChange={(e) => setAssetId(e.target.value)} className="w-full rounded-[12px] border border-[#D6E4DA] bg-white px-3 py-2.5 text-[13px]">
-                  <option value="solana">Solana (SOL)</option>
-                  <option value="bitcoin">Bitcoin (BTC)</option>
-                  <option value="ethereum">Ethereum (ETH)</option>
-                  <option value="jupiter-exchange-solana">Jupiter (JUP)</option>
-                </select>
-              </label>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <span className="block text-[12px] font-semibold text-[#0D3B22]">
+                  Asset (All CoinGecko Tokens)
+                </span>
+                <AssetSearchPicker value={selectedAsset} onChange={setSelectedAsset} />
+              </div>
               <label className="block space-y-1">
                 <span className="text-[12px] font-semibold text-[#0D3B22]">Target USD</span>
-                <input type="number" step="any" value={targetPrice} onChange={(e) => setTargetPrice(e.target.value)} className="w-full rounded-[12px] border border-[#D6E4DA] bg-white px-3 py-2.5 font-mono text-[13px]" />
+                <input
+                  type="number"
+                  step="any"
+                  value={targetPrice}
+                  onChange={(e) => setTargetPrice(e.target.value)}
+                  className="w-full rounded-[12px] border border-[#E6EAE7] bg-white px-3.5 py-2.5 font-mono text-[13px]"
+                />
               </label>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <label className="block space-y-1">
                 <span className="text-[12px] font-semibold text-[#0D3B22]">Confidence (0.01 to 0.99)</span>
-                <input type="number" step="0.01" min="0.01" max="0.99" value={confidence} onChange={(e) => setConfidence(e.target.value)} className="w-full rounded-[12px] border border-[#D6E4DA] bg-white px-3 py-2.5 font-mono text-[13px]" />
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  max="0.99"
+                  value={confidence}
+                  onChange={(e) => setConfidence(e.target.value)}
+                  className="w-full rounded-[12px] border border-[#E6EAE7] bg-white px-3.5 py-2.5 font-mono text-[13px]"
+                />
               </label>
               <label className="block space-y-1">
                 <span className="text-[12px] font-semibold text-[#0D3B22]">Horizon (Days)</span>
-                <input type="number" min="1" max="365" value={horizonDays} onChange={(e) => setHorizonDays(e.target.value)} className="w-full rounded-[12px] border border-[#D6E4DA] bg-white px-3 py-2.5 font-mono text-[13px]" />
+                <input
+                  type="number"
+                  min="1"
+                  max="365"
+                  value={horizonDays}
+                  onChange={(e) => setHorizonDays(e.target.value)}
+                  className="w-full rounded-[12px] border border-[#E6EAE7] bg-white px-3.5 py-2.5 font-mono text-[13px]"
+                />
               </label>
             </div>
             <ScryButton type="submit" variant="primary" size="sm" className="rounded-[14px]">
@@ -148,17 +177,22 @@ export default function AppForecastsPage() {
               <Link
                 key={f.id}
                 href={`/forecasts/${f.id}`}
-                className="flex items-center justify-between gap-3 rounded-[14px] border border-[#E4EFE7] bg-[#F8FCF9] p-3.5 hover:border-[#9ED4AE] hover:bg-white"
+                className="flex items-center justify-between gap-3 rounded-[14px] border border-[#ECEFEF] bg-[#FAFAFA] p-3.5 hover:border-[#B9DFC4] hover:bg-white"
               >
                 <div>
                   <div className="text-[14px] font-semibold text-[#0D3B22]">{f.subject}</div>
-                  <div className="mt-0.5 font-mono text-[10.5px] text-[#5A7063]">
+                  <div className="mt-0.5 font-mono text-[10.5px] text-[#64786C]">
                     {Math.round(f.confidence * 100)}% conf. · {f.status}
                   </div>
                 </div>
                 <ArrowRight className="h-4 w-4 shrink-0 text-[#16A34A]" />
               </Link>
             ))}
+            {forecasts.length === 0 && (
+              <p className="text-[13px] text-[#556B5E]">
+                No forecasts published yet. Create your first structured forecast on the left.
+              </p>
+            )}
           </div>
         </ScryCard>
       </div>
