@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -84,6 +84,9 @@ const APP_NAV_GROUPS: NavGroup[] = [
   },
 ];
 
+// Only show the side nav skeleton on the initial entry into the app, never again on subsequent tab switches
+let sidebarLoadedOnce = false;
+
 export function AppShell({
   children,
   title,
@@ -117,8 +120,16 @@ export function AppShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [loggingOut, setLoggingOut] = useState(false);
+  const [hasLoadedSidebar, setHasLoadedSidebar] = useState(sidebarLoadedOnce);
 
-  const showSidebarSkeleton = loadingSidebar || authLoading;
+  useEffect(() => {
+    if (!hasLoadedSidebar && ready && !authLoading && !loadingSidebar) {
+      sidebarLoadedOnce = true;
+      setHasLoadedSidebar(true);
+    }
+  }, [hasLoadedSidebar, ready, authLoading, loadingSidebar]);
+
+  const showSidebarSkeleton = !hasLoadedSidebar && (loadingSidebar || authLoading);
 
   const toggleGroup = (label: string) => {
     setCollapsedGroups((prev) => ({ ...prev, [label]: !prev[label] }));
@@ -299,7 +310,7 @@ export function AppShell({
                 title={email || firstName}
                 className="inline-flex h-10 items-center gap-2 rounded-[14px] border border-[#E6EAE7] bg-white px-3 text-[12.5px] font-semibold text-[#0D3B22] transition-colors hover:border-[#16A34A]"
               >
-                <ShieldCheck className="h-4 w-4 text-[#16A34A]" />
+                <PrivyMark className="h-4 w-4 text-[#16A34A]" />
                 <span className="max-w-[130px] truncate">{firstName}</span>
               </Link>
             ) : (

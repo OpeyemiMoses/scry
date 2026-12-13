@@ -25,9 +25,25 @@ import { requireAuth, requireScope, optionalAuth } from '../middleware/auth.js';
 export async function registerAnalystRoutes(app: FastifyInstance) {
   const db = getDb();
 
-  app.get('/api/v1/analysts', async (req) => {
-    const q = req.query as { kind?: string; role?: string };
-    const rows = await db.select().from(analysts).where(eq(analysts.isPublic, true)).orderBy(desc(analysts.createdAt));
+  app.get('/api/v1/analysts', { preHandler: optionalAuth }, async (req) => {
+    const q = req.query as { kind?: string; role?: string; mine?: string };
+    let rows;
+    if (q.mine === 'true') {
+      if (!req.auth?.userId) {
+        return { ok: true, data: [] };
+      }
+      rows = await db
+        .select()
+        .from(analysts)
+        .where(eq(analysts.ownerUserId, req.auth.userId))
+        .orderBy(desc(analysts.createdAt));
+    } else {
+      rows = await db
+        .select()
+        .from(analysts)
+        .where(eq(analysts.isPublic, true))
+        .orderBy(desc(analysts.createdAt));
+    }
     const filtered = rows.filter((a) => {
       if (q.kind && a.kind !== q.kind) return false;
       if (q.role && a.role !== q.role) return false;

@@ -22,14 +22,18 @@ export default function AppAnalystsPage() {
   const [saving, setSaving] = useState(false);
 
   const load = () => {
-    clientApiFetch<LiveAnalyst[]>('/api/v1/analysts').then((res) => {
+    if (!user) {
+      setAnalysts([]);
+      return;
+    }
+    clientApiFetch<LiveAnalyst[]>('/api/v1/analysts?mine=true').then((res) => {
       if (res.ok && Array.isArray(res.data)) setAnalysts(res.data);
     });
   };
 
   useEffect(() => {
     load();
-  }, []);
+  }, [user?.id]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -136,23 +140,29 @@ export default function AppAnalystsPage() {
         <ScryCard hoverable={false}>
           <div className="flex items-center gap-2 text-[17px] font-semibold text-[#0D3B22]">
             <Users className="h-4 w-4 text-[#16A34A]" />
-            <span>Registered Analysts ({analysts.length})</span>
+            <span>Your Registered Analysts ({analysts.length})</span>
           </div>
-          <div className="mt-4 divide-y divide-[#EDF4EF]">
-            {analysts.map((a) => (
-              <div key={a.id} className="flex items-center justify-between py-3">
-                <div>
-                  <div className="text-[14px] font-semibold text-[#0D3B22]">{a.displayName}</div>
-                  <div className="font-mono text-[10.5px] uppercase text-[#5A7063]">
-                    {a.role.replace(/_/g, ' ')}
+          {analysts.length > 0 ? (
+            <div className="mt-4 divide-y divide-[#EDF4EF]">
+              {analysts.map((a) => (
+                <div key={a.id} className="flex items-center justify-between py-3">
+                  <div>
+                    <div className="text-[14px] font-semibold text-[#0D3B22]">{a.displayName}</div>
+                    <div className="font-mono text-[10.5px] uppercase text-[#5A7063]">
+                      {a.role.replace(/_/g, ' ')}
+                    </div>
                   </div>
+                  <span className="rounded-md bg-[#EAF8EE] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#15803D]">
+                    {a.kind}
+                  </span>
                 </div>
-                <span className="rounded-md bg-[#EAF8EE] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#15803D]">
-                  {a.kind}
-                </span>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-4 text-[13.5px] leading-relaxed text-[#556B5E]">
+              You have not registered any custom AI analysts yet. Use the form on the left to register your own specialist analyst. Public council specialists remain available under Analyst Council.
+            </p>
+          )}
         </ScryCard>
       </div>
     </AppShell>

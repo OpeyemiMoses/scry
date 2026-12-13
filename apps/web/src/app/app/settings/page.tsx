@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
+  Bell,
   Check,
   Copy,
   ExternalLink,
@@ -21,7 +22,14 @@ import { ScryCard } from '@/components/ScryCard';
 import { PrivyMark } from '@/components/PrivyLogo';
 import { useScryAuth } from '@/components/providers/ScryProviders';
 import { useScryTheme } from '@/components/providers/ThemeProvider';
+import { clientApiFetch } from '@/lib/client-api';
 import { explorerAddressUrl, SOLANA_NETWORK } from '@/lib/api';
+
+interface NotifPrefs {
+  inAppEnabled: boolean;
+  emailEnabled: boolean;
+  pushEnabled: boolean;
+}
 
 export default function AppSettingsPage() {
   const {
@@ -45,6 +53,38 @@ export default function AppSettingsPage() {
   const [creatingWallet, setCreatingWallet] = useState(false);
   const [walletStatus, setWalletStatus] = useState<string | null>(null);
   const [walletError, setWalletError] = useState<string | null>(null);
+  const [prefs, setPrefs] = useState<NotifPrefs>({
+    inAppEnabled: true,
+    emailEnabled: false,
+    pushEnabled: false,
+  });
+  const [prefNotice, setPrefNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!authenticated || !user) return;
+    clientApiFetch<NotifPrefs>('/api/v1/notifications/preferences').then((res) => {
+      if (res.ok && res.data) {
+        setPrefs({
+          inAppEnabled: Boolean(res.data.inAppEnabled),
+          emailEnabled: Boolean(res.data.emailEnabled),
+          pushEnabled: Boolean(res.data.pushEnabled),
+        });
+      }
+    });
+  }, [authenticated, user?.id]);
+
+  const handleTogglePref = async (key: keyof NotifPrefs) => {
+    const next = { ...prefs, [key]: !prefs[key] };
+    setPrefs(next);
+    const res = await clientApiFetch('/api/v1/notifications/preferences', {
+      method: 'PATCH',
+      body: JSON.stringify(next),
+    });
+    if (res.ok) {
+      setPrefNotice('Delivery preferences saved.');
+      window.setTimeout(() => setPrefNotice(null), 2000);
+    }
+  };
 
   const displayAddress = embeddedWalletAddress || walletAddress;
 
@@ -156,6 +196,57 @@ export default function AppSettingsPage() {
                 </div>
               </button>
             </div>
+          </ScryCard>
+
+          {/* Delivery Preferences Card */}
+          <ScryCard hoverable={false} className="space-y-4">
+            <div className="flex items-center justify-between border-b border-[#F0F2F1] pb-4">
+              <div className="inline-flex items-center gap-2">
+                <Bell className="h-5 w-5 text-[#16A34A]" />
+                <div>
+                  <h2 className="text-[17px] font-semibold text-[#0D3B22]">
+                    Delivery Preferences
+                  </h2>
+                  <p className="text-[12.5px] text-[#556B5E]">
+                    Choose how Scry notifies you about research completions, alerts, and forecast resolutions.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              {(
+                [
+                  { key: 'inAppEnabled', label: 'In-App Notifications', desc: 'Research runs, alerts, and resolutions' },
+                  { key: 'emailEnabled', label: 'Email Digests', desc: 'Important forecast resolutions and disputes' },
+                  { key: 'pushEnabled', label: 'Browser Push', desc: 'Instant watchlist threshold triggers' },
+                ] as const
+              ).map((row) => (
+                <button
+                  key={row.key}
+                  type="button"
+                  onClick={() => void handleTogglePref(row.key)}
+                  className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-[14px] border border-[#ECEFEF] p-3.5 text-left transition-colors hover:border-[#B9DFC4]"
+                >
+                  <div>
+                    <div className="text-[13.5px] font-semibold text-[#0D3B22]">{row.label}</div>
+                    <div className="text-[12px] text-[#556B5E]">{row.desc}</div>
+                  </div>
+                  <span
+                    className={`inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors ${
+                      prefs[row.key] ? 'bg-[#16A34A]' : 'bg-[#D8DFDA]'
+                    }`}
+                  >
+                    <span
+                      className={`h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                        prefs[row.key] ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </span>
+                </button>
+              ))}
+            </div>
+            {prefNotice && <p className="text-[12px] text-[#15803D]">{prefNotice}</p>}
           </ScryCard>
 
           {/* Dedicated Solana Wallet & Export Card */}

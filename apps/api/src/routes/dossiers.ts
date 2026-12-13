@@ -113,7 +113,23 @@ export async function registerDossierRoutes(app: FastifyInstance) {
   });
 
   app.get('/api/v1/dossiers', { preHandler: optionalAuth }, async (req) => {
-    const q = req.query as { category?: string; state?: string; limit?: string };
+    const q = req.query as { category?: string; state?: string; limit?: string; mine?: string };
+    if (q.mine === 'true') {
+      if (!req.auth?.userId) {
+        return { ok: true, data: [] };
+      }
+      const conditions = [eq(dossiers.authorUserId, req.auth.userId)];
+      if (q.category) conditions.push(eq(dossiers.category, q.category));
+      if (q.state) conditions.push(eq(dossiers.publicationState, q.state));
+      const mine = await db
+        .select()
+        .from(dossiers)
+        .where(and(...conditions))
+        .orderBy(desc(dossiers.createdAt))
+        .limit(Math.min(Number(q.limit || 50), 100));
+      return { ok: true, data: mine };
+    }
+
     const visibilityCond = req.auth?.userId
       ? or(eq(dossiers.visibility, 'public'), eq(dossiers.authorUserId, req.auth.userId))
       : eq(dossiers.visibility, 'public');
