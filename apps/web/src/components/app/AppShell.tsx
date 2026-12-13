@@ -119,6 +119,7 @@ export function AppShell({
   const { isDark } = useScryTheme();
   const [collapsed, setCollapsed] = useState(false);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+  const [hoveredTip, setHoveredTip] = useState<{ label: string; top: number; left: number } | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [loggingOut, setLoggingOut] = useState(false);
@@ -136,6 +137,22 @@ export function AppShell({
   const toggleGroup = (label: string) => {
     setCollapsedGroups((prev) => ({ ...prev, [label]: !prev[label] }));
   };
+
+  const showCollapsedTip = (el: HTMLElement, label: string) => {
+    if (!collapsed) return;
+    const rect = el.getBoundingClientRect();
+    setHoveredTip({
+      label,
+      top: rect.top + rect.height / 2,
+      left: rect.right + 10,
+    });
+  };
+
+  const hideCollapsedTip = () => setHoveredTip(null);
+
+  useEffect(() => {
+    if (!collapsed) setHoveredTip(null);
+  }, [collapsed]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -345,8 +362,12 @@ export function AppShell({
             <button
               type="button"
               onClick={() => setCollapsed((v) => !v)}
+              onMouseEnter={(e) => showCollapsedTip(e.currentTarget, 'Expand sidebar')}
+              onMouseLeave={hideCollapsedTip}
+              onFocus={(e) => showCollapsedTip(e.currentTarget, 'Expand sidebar')}
+              onBlur={hideCollapsedTip}
               aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              className="ml-auto inline-flex h-7 w-7 items-center justify-center rounded-lg text-[#5A7063] hover:bg-[#F5F6F5] hover:text-[#0D3B22]"
+              className="ml-auto inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-[#5A7063] hover:bg-[#F5F6F5] hover:text-[#0D3B22]"
             >
               {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
             </button>
@@ -355,7 +376,10 @@ export function AppShell({
           {showSidebarSkeleton ? (
             <SkeletonSidebar collapsed={collapsed} />
           ) : (
-            <nav className="flex-1 space-y-4 overflow-y-auto px-2.5 py-3">
+            <nav
+              onScroll={hideCollapsedTip}
+              className="flex-1 space-y-4 overflow-y-auto px-2.5 py-3"
+            >
               {APP_NAV_GROUPS.map((group) => {
                 const isGroupCollapsed = Boolean(collapsedGroups[group.label]);
                 return (
@@ -387,8 +411,13 @@ export function AppShell({
                             <li key={item.href}>
                               <Link
                                 href={item.href}
-                                title={collapsed ? item.label : undefined}
+                                onMouseEnter={(e) => showCollapsedTip(e.currentTarget, item.label)}
+                                onMouseLeave={hideCollapsedTip}
+                                onFocus={(e) => showCollapsedTip(e.currentTarget, item.label)}
+                                onBlur={hideCollapsedTip}
                                 className={`flex items-center gap-3 rounded-[12px] px-2.5 py-2 text-[13.5px] font-medium transition-all duration-200 ${
+                                  collapsed ? 'justify-center' : ''
+                                } ${
                                   active
                                     ? 'bg-[#EAF8EE] font-semibold text-[#0D3B22]'
                                     : 'text-[#4A6355] hover:bg-[#F7F8F7] hover:text-[#0D3B22]'
@@ -419,7 +448,10 @@ export function AppShell({
                 type="button"
                 disabled={loggingOut}
                 onClick={() => void handleLogout()}
-                title={collapsed ? 'Log out' : undefined}
+                onMouseEnter={(e) => showCollapsedTip(e.currentTarget, 'Log out')}
+                onMouseLeave={hideCollapsedTip}
+                onFocus={(e) => showCollapsedTip(e.currentTarget, 'Log out')}
+                onBlur={hideCollapsedTip}
                 className={`flex w-full cursor-pointer items-center gap-3 rounded-[12px] px-2.5 py-2.5 text-[13.5px] font-medium text-[#B63B37] transition-colors hover:bg-[#FDEEEE] disabled:opacity-60 ${
                   collapsed ? 'justify-center' : ''
                 }`}
@@ -431,7 +463,10 @@ export function AppShell({
               <button
                 type="button"
                 onClick={loginWithPrivy}
-                title={collapsed ? 'Login with Privy' : undefined}
+                onMouseEnter={(e) => showCollapsedTip(e.currentTarget, 'Login with Privy')}
+                onMouseLeave={hideCollapsedTip}
+                onFocus={(e) => showCollapsedTip(e.currentTarget, 'Login with Privy')}
+                onBlur={hideCollapsedTip}
                 className={`flex w-full cursor-pointer items-center gap-3 rounded-[12px] px-2.5 py-2.5 text-[13.5px] font-semibold text-[#15803D] transition-colors hover:bg-[#EAF8EE] ${
                   collapsed ? 'justify-center' : ''
                 }`}
@@ -442,6 +477,23 @@ export function AppShell({
             )}
           </div>
         </aside>
+
+        {/* Light Rounded Floating Tooltip for Collapsed Sidebar Icons */}
+        {collapsed && hoveredTip && (
+          <div
+            role="tooltip"
+            style={{
+              top: `${hoveredTip.top}px`,
+              left: `${hoveredTip.left}px`,
+              backgroundColor: '#FFFFFF',
+              color: '#0D3B22',
+              borderColor: '#DCE5DF',
+            }}
+            className="pointer-events-none fixed z-50 -translate-y-1/2 whitespace-nowrap rounded-[10px] border px-3 py-1.5 text-[12.5px] font-medium shadow-[0_10px_28px_rgba(13,59,34,0.12)]"
+          >
+            {hoveredTip.label}
+          </div>
+        )}
 
         {/* Mobile Drawer */}
         {mobileOpen && (
