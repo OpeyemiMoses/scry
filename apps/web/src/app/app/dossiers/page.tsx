@@ -96,13 +96,20 @@ export default function AppDossiersPage() {
                 </div>
               </div>
               <div className="flex items-center gap-4">
-                <Link
-                  href={`/verify/${d.id}`}
-                  className="inline-flex items-center gap-1 font-mono text-[11.5px] font-semibold text-[#15803D]"
-                >
-                  <ShieldCheck className="h-4 w-4" />
-                  <span>Verify</span>
-                </Link>
+                {d.publicationState !== 'published' ? (
+                  <ScryButton href={`/verify/${d.id}`} variant="primary" size="sm" className="rounded-[12px]">
+                    <ShieldCheck className="h-4 w-4" />
+                    <span>Publish on Solana</span>
+                  </ScryButton>
+                ) : (
+                  <Link
+                    href={`/verify/${d.id}`}
+                    className="inline-flex items-center gap-1 font-mono text-[11.5px] font-semibold text-[#15803D]"
+                  >
+                    <ShieldCheck className="h-4 w-4" />
+                    <span>Verify</span>
+                  </Link>
+                )}
                 <ScryButton href={`/dossiers/${d.id}`} variant="secondary" size="sm" className="!min-h-0 !px-0">
                   <span>Open</span>
                   <ArrowRight className="h-3.5 w-3.5" />

@@ -15,12 +15,16 @@ import { SkeletonCard } from '@/components/ScrySkeleton';
 import { ScryButton } from '@/components/ScryButton';
 import { ScryCard } from '@/components/ScryCard';
 import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution';
+import { PublishDossierBanner } from '@/components/PublishDossierBanner';
+import { useScryAuth } from '@/components/providers/ScryProviders';
 import { clientApiFetch } from '@/lib/client-api';
 import { SOLANA_NETWORK } from '@/lib/api';
 
 interface VerifyPayload {
   verified: boolean;
   dossierId: string;
+  authorUserId?: string;
+  visibility?: string;
   checks: Record<string, boolean>;
   offchain?: {
     contentHash?: string;
@@ -42,10 +46,15 @@ interface ReconstructPayload {
 
 const CHECK_LABELS: Record<string, string> = {
   offchainIntegrity: 'Document Integrity Matched',
+  offchainCanonicalHashMatch: 'Document Integrity Matched',
   evidenceIntegrity: 'Preserved Market Evidence Valid',
-  onchainCommitmentFound: 'Public Record Confirmed',
+  evidenceMerkleIntegrityValid: 'Preserved Market Evidence Valid',
+  onchainCommitmentFound: 'Solana Public Record Confirmed',
+  onchainAccountFound: 'Solana Public Record Confirmed',
   contentHashMatch: 'Published Text Unaltered',
+  onchainContentHashMatch: 'Published Text Unaltered',
   evidenceRootMatch: 'Evidence Snapshot Unaltered',
+  onchainEvidenceRootMatch: 'Evidence Snapshot Unaltered',
 };
 
 export default function VerifyDossierPage({
@@ -54,30 +63,30 @@ export default function VerifyDossierPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
+  const { user } = useScryAuth();
   const [verify, setVerify] = useState<VerifyPayload | null>(null);
   const [recon, setRecon] = useState<ReconstructPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showProofDetails, setShowProofDetails] = useState(false);
 
-  useEffect(() => {
-    let active = true;
-    Promise.all([
+  const loadVerification = async () => {
+    const [vRes, rRes] = await Promise.all([
       clientApiFetch<VerifyPayload>(`/api/v1/dossiers/${encodeURIComponent(id)}/verify`),
       clientApiFetch<ReconstructPayload>(`/api/v1/dossiers/${encodeURIComponent(id)}/reconstruct`),
-    ]).then(([vRes, rRes]) => {
-      if (!active) return;
-      if (vRes.ok && vRes.data) {
-        setVerify(vRes.data);
-      } else {
-        setError(vRes.error?.message || 'Unable to locate this verification record.');
-      }
-      if (rRes.ok && rRes.data) setRecon(rRes.data);
-      setLoading(false);
-    });
-    return () => {
-      active = false;
-    };
+    ]);
+    if (vRes.ok && vRes.data) {
+      setVerify(vRes.data);
+      setError(null);
+    } else {
+      setError(vRes.error?.message || 'Unable to locate this verification record.');
+    }
+    if (rRes.ok && rRes.data) setRecon(rRes.data);
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    void loadVerification();
   }, [id]);
 
   return (
@@ -173,6 +182,16 @@ export default function VerifyDossierPage({
                   </div>
                 ))}
               </div>
+
+              {!verify.verified && user && (!verify.authorUserId || verify.authorUserId === user.id) && (
+                <div className="mt-6">
+                  <PublishDossierBanner
+                    dossierId={verify.dossierId}
+                    visibility={verify.visibility}
+                    onPublished={loadVerification}
+                  />
+                </div>
+              )}
             </div>
 
             {recon && (

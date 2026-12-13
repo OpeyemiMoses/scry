@@ -23,6 +23,7 @@ import { AssetAvatar } from '@/components/AssetAvatar';
 import { ScryButton } from '@/components/ScryButton';
 import { ScryCard } from '@/components/ScryCard';
 import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution';
+import { PublishDossierBanner } from '@/components/PublishDossierBanner';
 import { useScryAuth } from '@/components/providers/ScryProviders';
 import { clientApiFetch } from '@/lib/client-api';
 import { SOLANA_NETWORK, type LiveDossierDetail } from '@/lib/api';
@@ -281,6 +282,17 @@ export default function PublicDossierPage({
                       <span>{followingAuthor ? 'Following' : 'Follow Researcher'}</span>
                     </button>
                   )}
+                </div>
+              )}
+
+              {!commitment && user && dossier.authorUserId === user.id && (
+                <div className="mt-5">
+                  <PublishDossierBanner
+                    dossierId={dossier.id}
+                    visibility={dossier.publicationState === 'published' ? 'public' : undefined}
+                    onPublished={loadDossier}
+                    compact
+                  />
                 </div>
               )}
 

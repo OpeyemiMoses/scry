@@ -343,6 +343,7 @@ export async function registerDossierRoutes(app: FastifyInstance) {
       mode?: 'prepare_wallet_tx' | 'confirm_wallet_tx' | 'commit_authority';
       walletAddress?: string;
       txSignature?: string;
+      makePublic?: boolean;
     };
 
     const [dossier] = await db.select().from(dossiers).where(eq(dossiers.id, id));
@@ -351,9 +352,16 @@ export async function registerDossierRoutes(app: FastifyInstance) {
       throw new ForbiddenError('Only the dossier author can publish');
     }
     if (dossier.visibility === 'private' || dossier.visibility === 'organization') {
-      throw new ForbiddenError(
-        'Private or organization research cannot be committed to the public Solana ledger. Explicitly change visibility to public first.'
-      );
+      if (body.makePublic === true) {
+        await db
+          .update(dossiers)
+          .set({ visibility: 'public', updatedAt: new Date() })
+          .where(eq(dossiers.id, id));
+      } else {
+        throw new ForbiddenError(
+          'Private or organization research cannot be committed to the public Solana ledger. Explicitly change visibility to public first.'
+        );
+      }
     }
 
     const [latestVer] = await db
@@ -625,6 +633,8 @@ export async function registerDossierRoutes(app: FastifyInstance) {
       ok: true,
       data: {
         dossierId: id,
+        authorUserId: dossier.authorUserId,
+        visibility: dossier.visibility,
         version: latestVer.versionNumber,
         verified: offchainHashMatch && (evidenceReport ? evidenceReport.valid : true) && onchainContentMatch && (!evidenceReport || onchainEvidenceMatch),
         checks: {
