@@ -18,6 +18,7 @@
     "db:seed": "pnpm --filter @scry/database db:seed",
     "api:dev": "pnpm --filter @scry/api dev",
     "worker:dev": "pnpm --filter @scry/worker dev",
+    "web:dev": "pnpm --filter @scry/web dev",
     "clean": "pnpm -r exec rm -rf dist .turbo"
   },
   "pnpm": {
