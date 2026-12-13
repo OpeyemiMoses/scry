@@ -1,11 +1,13 @@
 import type { FastifyInstance } from 'fastify';
 import { PublicKey } from '@solana/web3.js';
+import { PrivyClient } from '@privy-io/server-auth';
 import {
   AuthError,
   ConflictError,
   ValidationError,
   generateSecureToken,
   hashPassword,
+  optionalEnv,
   sha256Hex,
   verifyPassword,
 } from '@scry/shared';
@@ -33,6 +35,30 @@ import {
 import { requireAuth } from '../middleware/auth.js';
 
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+function extractFirstNameFromEmail(email?: string | null, fallbackName?: string | null): string {
+  if (email && email.includes('@')) {
+    const localPart = email.split('@')[0] || '';
+    const firstToken = localPart.split(/[._+\-\d]+/).filter(Boolean)[0] || localPart;
+    if (firstToken.length >= 2) {
+      return firstToken.charAt(0).toUpperCase() + firstToken.slice(1).toLowerCase();
+    }
+  }
+  if (fallbackName && fallbackName.trim()) {
+    const first = fallbackName.trim().split(/\s+/)[0] || fallbackName.trim();
+    return first.charAt(0).toUpperCase() + first.slice(1);
+  }
+  return 'Researcher';
+}
+
+function getPrivyServerClient(): PrivyClient {
+  const appId = optionalEnv('PRIVY_APP_ID', optionalEnv('NEXT_PUBLIC_PRIVY_APP_ID', ''));
+  const appSecret = optionalEnv('PRIVY_APP_SECRET', '');
+  if (!appId || !appSecret) {
+    throw new AuthError('Privy authentication is not configured on the server');
+  }
+  return new PrivyClient(appId, appSecret);
+}
 
 export async function registerAuthRoutes(app: FastifyInstance) {
   const db = getDb();
@@ -249,6 +275,183 @@ export async function registerAuthRoutes(app: FastifyInstance) {
         walletAddress,
         network,
         user: { id: userId, handle: profile?.handle, displayName: profile?.displayName },
+      },
+    };
+  });
+
+  app.post('/api/v1/auth/privy/sync', async (req) => {
+    const body = (req.body || {}) as { accessToken?: string; walletAddress?: string };
+    const authHeader = req.headers.authorization;
+    const rawToken =
+      body.accessToken ||
+      (authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : '');
+
+    if (!rawToken) {
+      throw new AuthError('Missing Privy access token');
+    }
+
+    const privy = getPrivyServerClient();
+    let claims: { userId: string };
+    try {
+      claims = await privy.verifyAuthToken(rawToken);
+    } catch {
+      throw new AuthError('Invalid or expired Privy access token');
+    }
+
+    const privyUser = await privy.getUser(claims.userId);
+    const network = optionalEnv('SOLANA_NETWORK', 'devnet');
+
+    const rawEmail =
+      privyUser.email?.address ||
+      privyUser.google?.email ||
+      null;
+    const normalizedEmail = rawEmail ? rawEmail.toLowerCase() : null;
+
+    // Locate embedded Solana wallet first, else any linked Solana wallet
+    const linkedAccounts = (privyUser.linkedAccounts || []) as Array<{
+      type?: string;
+      address?: string;
+      chainType?: string;
+      walletClientType?: string;
+    }>;
+
+    const embeddedSolana = linkedAccounts.find(
+      (a) =>
+        a.type === 'wallet' &&
+        a.chainType === 'solana' &&
+        a.walletClientType === 'privy' &&
+        a.address
+    );
+    const anySolana = linkedAccounts.find(
+      (a) => a.type === 'wallet' && a.chainType === 'solana' && a.address
+    );
+
+    let solanaAddress = embeddedSolana?.address || anySolana?.address || null;
+    if (!solanaAddress && body.walletAddress) {
+      try {
+        solanaAddress = new PublicKey(body.walletAddress).toBase58();
+      } catch {
+        solanaAddress = null;
+      }
+    }
+
+    const firstName = extractFirstNameFromEmail(normalizedEmail, privyUser.google?.name);
+
+    // Find existing global Scry user by email or linked Solana wallet
+    let userRow = normalizedEmail
+      ? (await db.select().from(users).where(eq(users.email, normalizedEmail)))[0]
+      : undefined;
+
+    if (!userRow && solanaAddress) {
+      const [existingWallet] = await db
+        .select()
+        .from(wallets)
+        .where(and(eq(wallets.address, solanaAddress), eq(wallets.network, network)));
+      if (existingWallet) {
+        userRow = (await db.select().from(users).where(eq(users.id, existingWallet.userId)))[0];
+      }
+    }
+
+    if (!userRow) {
+      const [created] = await db
+        .insert(users)
+        .values({
+          email: normalizedEmail,
+          role: 'analyst',
+        })
+        .returning();
+      userRow = created!;
+
+      const baseHandle = (
+        normalizedEmail?.split('@')[0] ||
+        (solanaAddress ? `sol_${solanaAddress.slice(0, 8)}` : `scry_${claims.userId.slice(-6)}`)
+      )
+        .toLowerCase()
+        .replace(/[^a-z0-9_]/g, '')
+        .slice(0, 22);
+      const uniqueHandle = `${baseHandle || 'analyst'}_${generateSecureToken(2)}`;
+
+      await db.insert(userProfiles).values({
+        userId: userRow.id,
+        handle: uniqueHandle,
+        displayName: firstName,
+      });
+    } else if (normalizedEmail && !userRow.email) {
+      await db.update(users).set({ email: normalizedEmail }).where(eq(users.id, userRow.id));
+    }
+
+    // Keep profile display name aligned with first name from email when available
+    const [existingProfile] = await db
+      .select()
+      .from(userProfiles)
+      .where(eq(userProfiles.userId, userRow.id));
+
+    if (!existingProfile) {
+      await db.insert(userProfiles).values({
+        userId: userRow.id,
+        handle: `scry_${generateSecureToken(4)}`,
+        displayName: firstName,
+      });
+    } else if (
+      normalizedEmail &&
+      (existingProfile.displayName.startsWith('Researcher') || !existingProfile.displayName)
+    ) {
+      await db
+        .update(userProfiles)
+        .set({ displayName: firstName })
+        .where(eq(userProfiles.userId, userRow.id));
+    }
+
+    // Link dedicated Solana wallet globally to this Scry user
+    if (solanaAddress) {
+      const [existingWallet] = await db
+        .select()
+        .from(wallets)
+        .where(and(eq(wallets.address, solanaAddress), eq(wallets.network, network)));
+      if (!existingWallet) {
+        await db.insert(wallets).values({
+          userId: userRow.id,
+          address: solanaAddress,
+          network,
+          isPrimary: true,
+          verifiedAt: new Date(),
+        });
+      }
+    }
+
+    const token = generateSecureToken(32);
+    await db.insert(sessions).values({
+      userId: userRow.id,
+      tokenHash: sha256Hex(token),
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'] ?? null,
+      expiresAt: new Date(Date.now() + SESSION_TTL_MS),
+    });
+
+    const [profile] = await db
+      .select()
+      .from(userProfiles)
+      .where(eq(userProfiles.userId, userRow.id));
+    const userWallets = await db
+      .select()
+      .from(wallets)
+      .where(eq(wallets.userId, userRow.id));
+
+    return {
+      ok: true,
+      data: {
+        token,
+        walletAddress: solanaAddress,
+        firstName,
+        user: {
+          id: userRow.id,
+          email: normalizedEmail || userRow.email,
+          role: userRow.role,
+          handle: profile?.handle ?? null,
+          displayName: profile?.displayName ?? firstName,
+          profile,
+          wallets: userWallets,
+        },
       },
     };
   });

@@ -179,3 +179,8 @@ export function shortHash(hash: string | null | undefined, lead = 8, tail = 6): 
   if (hash.length <= lead + tail + 3) return hash;
   return `${hash.slice(0, lead)}...${hash.slice(-tail)}`;
 }
+
+export function explorerAddressUrl(address: string): string {
+  const cluster = SOLANA_NETWORK === 'mainnet-beta' ? '' : `?cluster=${SOLANA_NETWORK}`;
+  return `https://explorer.solana.com/address/${address}${cluster}`;
+}

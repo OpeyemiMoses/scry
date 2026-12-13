@@ -17,7 +17,6 @@ import {
   Star,
   Target,
   Users,
-  Wallet,
 } from 'lucide-react';
 import { ScryMascot } from '@scry/ui';
 import { AppShell } from '@/components/app/AppShell';
@@ -34,7 +33,6 @@ import { clientApiFetch } from '@/lib/client-api';
 import {
   formatPct,
   formatUsd,
-  shortHash,
   type LiveAnalyst,
   type LiveDossierSummary,
   type LiveMarketAsset,
@@ -79,7 +77,7 @@ interface ReputationData {
 
 export function DashboardClient() {
   const router = useRouter();
-  const { user, walletAddress, openAuthModal } = useScryAuth();
+  const { user, firstName } = useScryAuth();
 
   const [markets, setMarkets] = useState<LiveMarketAsset[]>([]);
   const [globalData, setGlobalData] = useState<GlobalMarketData['data'] | null>(null);
@@ -151,10 +149,7 @@ export function DashboardClient() {
     router.push(`/app/research/new?${params.toString()}`);
   };
 
-  const researcherName =
-    user?.profile?.displayName ||
-    user?.displayName ||
-    (walletAddress ? `Researcher ${shortHash(walletAddress, 4, 4)}` : 'Research Workspace');
+  const researcherName = firstName || 'Researcher';
 
   const globalCap = globalData?.total_market_cap?.usd ?? null;
   const globalVol = globalData?.total_volume?.usd ?? null;
@@ -210,23 +205,6 @@ export function DashboardClient() {
                   size={114}
                   label="Scry dashboard companion"
                 />
-                {!user && (
-                  <div className="max-w-[215px] rounded-[16px] border border-[#E6EAE7] bg-[#FAFAFA] p-3.5 text-[12px]">
-                    <div className="font-semibold text-[#0D3B22]">Connect Wallet or Sign In</div>
-                    <p className="mt-1 text-[#556B5E]">
-                      Sign in to publish dossiers and seal public verification records.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => openAuthModal('wallet')}
-                      className="scry-underline-draw mt-2.5 inline-flex items-center gap-1.5 font-semibold text-[#16A34A] hover:text-[#0D3B22]"
-                    >
-                      <Wallet className="h-3.5 w-3.5" />
-                      <span>Connect now</span>
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                )}
               </div>
             </div>
           </section>
@@ -556,7 +534,6 @@ export function DashboardClient() {
                   </ScryButton>
                 </div>
 
-                {user ? (
                   <div className="mt-4 grid grid-cols-2 gap-3">
                     <div className="rounded-[14px] bg-[#F8F9F8] p-3.5">
                       <div className="text-[11px] text-[#64786C]">Calibration Score</div>
@@ -574,22 +551,6 @@ export function DashboardClient() {
                       Active forecasts: <strong className="text-[#0D3B22]">{reputation?.unresolvedCount ?? 0}</strong>. Accuracy updates automatically upon market resolution.
                     </div>
                   </div>
-                ) : (
-                  <div className="mt-4 space-y-3 text-[13px] text-[#556B5E]">
-                    <p>
-                      Sign in or connect your wallet to build an independently measured track record.
-                    </p>
-                    <ScryButton
-                      variant="soft"
-                      size="sm"
-                      onClick={() => openAuthModal('wallet')}
-                      className="w-full"
-                    >
-                      <Wallet className="h-4 w-4" />
-                      <span>Connect to Track Record</span>
-                    </ScryButton>
-                  </div>
-                )}
               </ScryCard>
 
               {/* Watchlists & Alerts */}

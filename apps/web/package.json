@@ -9,7 +9,12 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@privy-io/react-auth": "^3.53.1",
     "@scry/ui": "workspace:*",
+    "@solana-program/memo": "^0.16.0",
+    "@solana-program/system": "^0.16.0",
+    "@solana-program/token": "^0.18.0",
+    "@solana/kit": "^8.6.0",
     "@solana/web3.js": "^1.98.0",
     "bs58": "^6.0.0",
     "lucide-react": "^0.468.0",

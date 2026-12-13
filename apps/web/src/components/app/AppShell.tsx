@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   Activity,
+  ArrowLeft,
+  ArrowRight,
   Award,
   Bell,
   Bookmark,
@@ -29,15 +31,13 @@ import {
   Target,
   UserCheck,
   Users,
-  Wallet,
   X,
 } from 'lucide-react';
-import { ScryLogo } from '@scry/ui';
+import { ScryLogo, ScryMascot } from '@scry/ui';
 import { useScryAuth } from '@/components/providers/ScryProviders';
 import { useScryTheme } from '@/components/providers/ThemeProvider';
 import { ScryButton } from '@/components/ScryButton';
-import { SkeletonSidebar } from '@/components/ScrySkeleton';
-import { shortHash } from '@/lib/api';
+import { SkeletonBlock, SkeletonSidebar } from '@/components/ScrySkeleton';
 
 interface NavGroup {
   label: string;
@@ -98,12 +98,23 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, loading: authLoading, walletAddress, openAuthModal, logout } = useScryAuth();
+  const {
+    firstName,
+    email,
+    ready,
+    authenticated,
+    loading: authLoading,
+    syncError,
+    loginWithPrivy,
+    logout,
+  } = useScryAuth();
   const { isDark } = useScryTheme();
   const [collapsed, setCollapsed] = useState(false);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [loggingOut, setLoggingOut] = useState(false);
+
   const showSidebarSkeleton = loadingSidebar || authLoading;
 
   const toggleGroup = (label: string) => {
@@ -117,15 +128,110 @@ export function AppShell({
     router.push(`/app/markets?q=${encodeURIComponent(q)}`);
   };
 
-  const displayIdentity =
-    user?.profile?.displayName ||
-    user?.displayName ||
-    user?.email ||
-    (walletAddress ? shortHash(walletAddress, 4, 4) : null);
+  const handleLogout = async () => {
+    setLoggingOut(true);
+    try {
+      await logout();
+      setMobileOpen(false);
+    } finally {
+      setLoggingOut(false);
+    }
+  };
+
+  // Loading state while Privy initializes session state
+  if (!ready) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#FAFAFA] px-4 py-12">
+        <div className="w-full max-w-[440px] rounded-[28px] border border-[#E6EAE7] bg-white p-8 shadow-[0_20px_60px_rgba(13,59,34,0.06)]">
+          <div className="flex flex-col items-center space-y-5">
+            <SkeletonBlock className="h-8 w-28 rounded-xl" />
+            <SkeletonBlock className="h-24 w-24 rounded-full" />
+            <SkeletonBlock className="h-7 w-52" />
+            <SkeletonBlock className="h-4 w-72" />
+            <SkeletonBlock className="h-12 w-full rounded-[16px]" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Focused Privy Login Screen when user clicks "Open App" while unauthenticated
+  if (!authenticated) {
+    return (
+      <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#FAFAFA] px-4 py-12 text-[#122119]">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-24 left-1/2 h-[380px] w-[540px] -translate-x-1/2 rounded-full bg-[#4CD63C]/10 blur-3xl"
+        />
+
+        <div className="relative w-full max-w-[440px]">
+          <div className="mb-8 flex justify-center">
+            <Link href="/" className="inline-flex items-center">
+              <ScryLogo variant="lockup" theme={isDark ? 'dark' : 'light'} height={34} />
+            </Link>
+          </div>
+
+          <div className="rounded-[28px] border border-[#E6EAE7] bg-white p-8 text-center shadow-[0_24px_70px_rgba(13,59,34,0.08)] sm:p-10">
+            <div className="mx-auto flex justify-center">
+              <ScryMascot
+                state="wink"
+                goggles
+                size={104}
+                showGroundTrack={false}
+                label="Scry sign in companion"
+              />
+            </div>
+
+            <h1 className="mt-5 text-[26px] font-semibold tracking-[-0.03em] text-[#0D3B22]">
+              Sign in to Scry
+            </h1>
+            <p className="mt-2.5 text-[14.5px] leading-relaxed text-[#556B5E]">
+              Continue with Privy using your email, Google account, or Solana wallet. Your account includes a dedicated Solana wallet tied to all your research.
+            </p>
+
+            {syncError && (
+              <div className="mt-4 rounded-[14px] border border-[#EBC5C3] bg-[#FDEEEE] px-3.5 py-2.5 text-[12.5px] text-[#B63B37]">
+                {syncError}
+              </div>
+            )}
+
+            <div className="mt-7">
+              <ScryButton
+                type="button"
+                variant="primary"
+                size="md"
+                onClick={loginWithPrivy}
+                className="w-full rounded-[16px]"
+              >
+                <ShieldCheck className="h-4 w-4" />
+                <span>Login with Privy</span>
+                <ArrowRight className="h-4 w-4" />
+              </ScryButton>
+            </div>
+
+            <div className="mt-6 flex items-center justify-center gap-2 text-[12px] text-[#64786C]">
+              <span>Email</span>
+              <span aria-hidden="true">·</span>
+              <span>Google</span>
+              <span aria-hidden="true">·</span>
+              <span>Solana Wallet</span>
+            </div>
+          </div>
+
+          <div className="mt-6 flex justify-center">
+            <ScryButton href="/" variant="secondary" size="sm">
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Back to Home</span>
+            </ScryButton>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#FAFAFA] text-[#122119]">
-      {/* Clean Pure-White Top Application Bar */}
+      {/* Clean Pure-White Top Application Bar (No dark mode switch here; theme lives in Settings) */}
       <header className="sticky top-0 z-30 border-b border-[#ECEFEF] bg-white/95 backdrop-blur-md">
         <div className="flex h-[68px] items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex items-center gap-3.5">
@@ -172,41 +278,20 @@ export function AppShell({
               <span>New Inquiry</span>
             </ScryButton>
 
-            {user || walletAddress ? (
-              <div className="flex items-center gap-2">
-                <Link
-                  href="/app/settings"
-                  className="inline-flex h-10 items-center gap-2 rounded-[14px] border border-[#E6EAE7] bg-white px-3 text-[12.5px] font-semibold text-[#0D3B22] transition-colors hover:border-[#16A34A]"
-                >
-                  <ShieldCheck className="h-4 w-4 text-[#16A34A]" />
-                  <span className="max-w-[120px] truncate">{displayIdentity}</span>
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => void logout()}
-                  title="Sign out"
-                  aria-label="Sign out"
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-[14px] text-[#5A7063] transition-colors hover:bg-[#FDEEEE] hover:text-[#B63B37]"
-                >
-                  <LogOut className="h-4 w-4" />
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => openAuthModal('wallet')}
-                className="inline-flex h-10 items-center gap-2 rounded-[14px] border border-[#E6EAE7] bg-white px-3.5 text-[13px] font-semibold text-[#0D3B22] transition-colors hover:border-[#16A34A] hover:bg-[#F8F9F8]"
-              >
-                <Wallet className="h-4 w-4 text-[#16A34A]" />
-                <span>Connect</span>
-              </button>
-            )}
+            <Link
+              href="/app/settings"
+              title={email || firstName}
+              className="inline-flex h-10 items-center gap-2 rounded-[14px] border border-[#E6EAE7] bg-white px-3 text-[12.5px] font-semibold text-[#0D3B22] transition-colors hover:border-[#16A34A]"
+            >
+              <ShieldCheck className="h-4 w-4 text-[#16A34A]" />
+              <span className="max-w-[130px] truncate">{firstName}</span>
+            </Link>
           </div>
         </div>
       </header>
 
       <div className="flex min-h-[calc(100vh-68px)]">
-        {/* Clean Pure-White Sticky Collapsible Sidebar (stays locked while page scrolls) */}
+        {/* Clean Pure-White Sticky Collapsible Sidebar */}
         <aside
           className={`hidden shrink-0 flex-col border-r border-[#ECEFEF] bg-white transition-all duration-300 ease-out lg:sticky lg:top-[68px] lg:flex lg:h-[calc(100vh-68px)] lg:self-start ${
             collapsed ? 'w-[74px]' : 'w-[244px]'
@@ -241,7 +326,7 @@ export function AppShell({
                         type="button"
                         onClick={() => toggleGroup(group.label)}
                         aria-expanded={!isGroupCollapsed}
-                        className="mb-1.5 flex w-full items-center justify-between rounded-lg px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.11em] text-[#7B8F83] transition-colors hover:bg-[#F7F8F7] hover:text-[#0D3B22] cursor-pointer"
+                        className="mb-1.5 flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.11em] text-[#7B8F83] transition-colors hover:bg-[#F7F8F7] hover:text-[#0D3B22]"
                       >
                         <span>{group.label}</span>
                         <ChevronDown
@@ -287,16 +372,35 @@ export function AppShell({
               })}
             </nav>
           )}
+
+          {/* Dedicated Log Out Action Pinned at Bottom of Side Nav */}
+          <div className="border-t border-[#ECEFEF] p-2.5">
+            <button
+              type="button"
+              disabled={loggingOut}
+              onClick={() => void handleLogout()}
+              title={collapsed ? 'Log out' : undefined}
+              className={`flex w-full cursor-pointer items-center gap-3 rounded-[12px] px-2.5 py-2.5 text-[13.5px] font-medium text-[#B63B37] transition-colors hover:bg-[#FDEEEE] disabled:opacity-60 ${
+                collapsed ? 'justify-center' : ''
+              }`}
+            >
+              <LogOut className="h-4 w-4 shrink-0" />
+              {!collapsed && <span>{loggingOut ? 'Logging out...' : 'Log out'}</span>}
+            </button>
+          </div>
         </aside>
 
         {/* Mobile Drawer */}
         {mobileOpen && (
-          <div className="fixed inset-0 top-[68px] z-40 bg-[#092416]/40 lg:hidden" onClick={() => setMobileOpen(false)}>
+          <div
+            className="fixed inset-0 top-[68px] z-40 bg-[#092416]/40 lg:hidden"
+            onClick={() => setMobileOpen(false)}
+          >
             <nav
-              className="h-full w-[264px] overflow-y-auto border-r border-[#ECEFEF] bg-white p-4"
+              className="flex h-full w-[264px] flex-col border-r border-[#ECEFEF] bg-white p-4"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="space-y-4">
+              <div className="flex-1 space-y-4 overflow-y-auto">
                 {APP_NAV_GROUPS.map((group) => {
                   const isGroupCollapsed = Boolean(collapsedGroups[group.label]);
                   return (
@@ -325,7 +429,9 @@ export function AppShell({
                                   href={item.href}
                                   onClick={() => setMobileOpen(false)}
                                   className={`flex items-center gap-3 rounded-[12px] px-3 py-2 text-[13.5px] font-medium ${
-                                    active ? 'bg-[#EAF8EE] font-semibold text-[#0D3B22]' : 'text-[#4A6355]'
+                                    active
+                                      ? 'bg-[#EAF8EE] font-semibold text-[#0D3B22]'
+                                      : 'text-[#4A6355]'
                                   }`}
                                 >
                                   <Icon className="h-4 w-4 text-[#16A34A]" />
@@ -340,6 +446,18 @@ export function AppShell({
                   );
                 })}
               </div>
+
+              <div className="mt-4 border-t border-[#ECEFEF] pt-3">
+                <button
+                  type="button"
+                  disabled={loggingOut}
+                  onClick={() => void handleLogout()}
+                  className="flex w-full cursor-pointer items-center gap-3 rounded-[12px] px-3 py-2.5 text-[13.5px] font-medium text-[#B63B37] hover:bg-[#FDEEEE] disabled:opacity-60"
+                >
+                  <LogOut className="h-4 w-4 shrink-0" />
+                  <span>{loggingOut ? 'Logging out...' : 'Log out'}</span>
+                </button>
+              </div>
             </nav>
           </div>
         )}
@@ -347,6 +465,11 @@ export function AppShell({
         {/* Main Content Canvas */}
         <main className="min-w-0 flex-1 px-4 py-6 sm:px-7 lg:px-9 lg:py-8">
           <div className="mx-auto max-w-[1220px] space-y-6">
+            {syncError && (
+              <div className="rounded-[16px] border border-[#EBC5C3] bg-[#FDEEEE] px-4 py-3 text-[13px] text-[#B63B37]">
+                {syncError}
+              </div>
+            )}
             {(title || action) && (
               <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#ECEFEF] pb-5">
                 <div>

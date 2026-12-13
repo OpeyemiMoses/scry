@@ -6,30 +6,25 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
 import bs58 from 'bs58';
-import { Connection, Transaction } from '@solana/web3.js';
-import { Check, LogOut, ShieldCheck, Wallet, X } from 'lucide-react';
-import { ScryLogo, ScryMascot } from '@scry/ui';
-import { ThemeProvider } from '@/components/providers/ThemeProvider';
+import { Connection } from '@solana/web3.js';
+import { createSolanaRpc, createSolanaRpcSubscriptions } from '@solana/kit';
+import { PrivyProvider, usePrivy } from '@privy-io/react-auth';
+import {
+  toSolanaWalletConnectors,
+  useCreateWallet,
+  useExportWallet,
+  useSignAndSendTransaction,
+  useWallets,
+} from '@privy-io/react-auth/solana';
+import { ThemeProvider, useScryTheme } from '@/components/providers/ThemeProvider';
 import { DarkAtmosphere } from '@/components/DarkAtmosphere';
 import { clientApiFetch, getStoredToken, setStoredToken } from '@/lib/client-api';
-import { ScryButton } from '@/components/ScryButton';
-import { shortHash, SOLANA_NETWORK } from '@/lib/api';
-
-interface InjectedSolanaProvider {
-  isPhantom?: boolean;
-  isSolflare?: boolean;
-  isBackpack?: boolean;
-  publicKey?: { toBase58(): string };
-  connect: () => Promise<{ publicKey?: { toBase58(): string } }>;
-  disconnect?: () => Promise<void>;
-  signMessage?: (message: Uint8Array, encoding?: string) => Promise<{ signature: Uint8Array } | Uint8Array>;
-  signAndSendTransaction?: (tx: Transaction) => Promise<{ signature: string } | string>;
-  signTransaction?: (tx: Transaction) => Promise<Transaction>;
-}
+import { SOLANA_NETWORK } from '@/lib/api';
 
 export interface ScryUser {
   id: string;
@@ -52,525 +47,458 @@ export interface ScryUser {
 
 interface ScryAuthContextValue {
   user: ScryUser | null;
+  firstName: string;
+  email: string | null;
   loading: boolean;
+  ready: boolean;
+  authenticated: boolean;
+  syncing: boolean;
+  syncError: string | null;
   walletAddress: string | null;
+  embeddedWalletAddress: string | null;
+  hasEmbeddedSolanaWallet: boolean;
   walletName: string | null;
-  availableWallets: Array<{ name: string; provider: InjectedSolanaProvider }>;
+  loginWithPrivy: () => void;
   openAuthModal: (tab?: 'wallet' | 'login' | 'register') => void;
   closeAuthModal: () => void;
   refreshUser: () => Promise<void>;
-  connectWalletAndSignIn: (providerName?: string) => Promise<boolean>;
-  disconnectWallet: () => Promise<void>;
+  createDedicatedWallet: () => Promise<string | null>;
+  exportSolanaWallet: () => Promise<void>;
   signAndSendSerializedTx: (base64Tx: string) => Promise<string>;
   logout: () => Promise<void>;
 }
 
 const ScryAuthContext = createContext<ScryAuthContextValue | null>(null);
 
+const PRIVY_APP_ID = process.env.NEXT_PUBLIC_PRIVY_APP_ID || '';
 const SOLANA_RPC =
   process.env.NEXT_PUBLIC_SOLANA_RPC_URL || 'https://api.devnet.solana.com';
+const SOLANA_WS_RPC = SOLANA_RPC.startsWith('https://')
+  ? SOLANA_RPC.replace('https://', 'wss://')
+  : SOLANA_RPC.startsWith('http://')
+    ? SOLANA_RPC.replace('http://', 'ws://')
+    : 'wss://api.devnet.solana.com';
+const SOLANA_CHAIN_ID =
+  SOLANA_NETWORK === 'mainnet-beta' ? 'solana:mainnet' : 'solana:devnet';
 
-function detectInjectedWallets(): Array<{ name: string; provider: InjectedSolanaProvider }> {
-  if (typeof window === 'undefined') return [];
-  const win = window as unknown as {
-    phantom?: { solana?: InjectedSolanaProvider };
-    solflare?: InjectedSolanaProvider;
-    backpack?: { solana?: InjectedSolanaProvider } & InjectedSolanaProvider;
-    solana?: InjectedSolanaProvider;
-  };
-  const found: Array<{ name: string; provider: InjectedSolanaProvider }> = [];
-  if (win.phantom?.solana) found.push({ name: 'Phantom', provider: win.phantom.solana });
-  if (win.solflare) found.push({ name: 'Solflare', provider: win.solflare });
-  if (win.backpack?.solana) found.push({ name: 'Backpack', provider: win.backpack.solana });
-  if (win.solana && !found.some((w) => w.provider === win.solana)) {
-    const label = win.solana.isPhantom
-      ? 'Phantom'
-      : win.solana.isSolflare
-        ? 'Solflare'
-        : 'Solana Wallet';
-    found.push({ name: label, provider: win.solana });
+const solanaConnectors = toSolanaWalletConnectors({
+  shouldAutoConnect: true,
+});
+
+function extractFirstName(
+  email?: string | null,
+  fallbackDisplay?: string | null
+): string {
+  if (email && email.includes('@')) {
+    const local = email.split('@')[0] || '';
+    const token = local.split(/[._+\-\d]+/).filter(Boolean)[0] || local;
+    if (token.length >= 2) {
+      return token.charAt(0).toUpperCase() + token.slice(1).toLowerCase();
+    }
   }
-  return found;
+  if (fallbackDisplay && fallbackDisplay.trim()) {
+    const first = fallbackDisplay.trim().split(/\s+/)[0] || fallbackDisplay.trim();
+    return first.charAt(0).toUpperCase() + first.slice(1);
+  }
+  return 'Researcher';
 }
 
-export function ScryProviders({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<ScryUser | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [walletAddress, setWalletAddress] = useState<string | null>(null);
-  const [walletName, setWalletName] = useState<string | null>(null);
-  const [activeProvider, setActiveProvider] = useState<InjectedSolanaProvider | null>(null);
-  const [availableWallets, setAvailableWallets] = useState<
-    Array<{ name: string; provider: InjectedSolanaProvider }>
-  >([]);
+function ScryPrivyAuthBridge({ children }: { children: ReactNode }) {
+  const {
+    ready,
+    authenticated,
+    user: privyUser,
+    login,
+    logout: privyLogout,
+    getAccessToken,
+  } = usePrivy();
+  const { wallets: solanaWallets, ready: walletsReady } = useWallets();
+  const { createWallet } = useCreateWallet();
+  const { exportWallet } = useExportWallet();
+  const { signAndSendTransaction } = useSignAndSendTransaction();
 
-  const [modalOpen, setModalOpen] = useState(false);
-  const [modalTab, setModalTab] = useState<'wallet' | 'login' | 'register'>('wallet');
-  const [authError, setAuthError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [scryUser, setScryUser] = useState<ScryUser | null>(null);
+  const [backendFirstName, setBackendFirstName] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const lastSyncKeyRef = useRef<string | null>(null);
+  const autoCreateAttemptedRef = useRef(false);
 
-  // Email auth form fields
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [displayName, setDisplayName] = useState('');
-  const [handle, setHandle] = useState('');
+  const privyEmail = useMemo(() => {
+    return privyUser?.email?.address || privyUser?.google?.email || null;
+  }, [privyUser]);
+
+  const embeddedWalletAddress = useMemo(() => {
+    const linked = (privyUser?.linkedAccounts || []) as Array<{
+      type?: string;
+      address?: string;
+      chainType?: string;
+      walletClientType?: string;
+    }>;
+    const found = linked.find(
+      (account) =>
+        account.type === 'wallet' &&
+        account.chainType === 'solana' &&
+        account.walletClientType === 'privy' &&
+        Boolean(account.address)
+    );
+    return found?.address || null;
+  }, [privyUser]);
+
+  const linkedSolanaAddress = useMemo(() => {
+    if (embeddedWalletAddress) return embeddedWalletAddress;
+    if (solanaWallets[0]?.address) return solanaWallets[0].address;
+    const linked = (privyUser?.linkedAccounts || []) as Array<{
+      type?: string;
+      address?: string;
+      chainType?: string;
+    }>;
+    const found = linked.find(
+      (account) => account.type === 'wallet' && account.chainType === 'solana' && Boolean(account.address)
+    );
+    return found?.address || scryUser?.wallets?.[0]?.address || null;
+  }, [embeddedWalletAddress, solanaWallets, privyUser, scryUser]);
+
+  const activeSolanaWallet = useMemo(() => {
+    if (embeddedWalletAddress) {
+      const match = solanaWallets.find((w) => w.address === embeddedWalletAddress);
+      if (match) return match;
+    }
+    return solanaWallets[0] || null;
+  }, [embeddedWalletAddress, solanaWallets]);
+
+  const syncWithBackend = useCallback(async () => {
+    if (!ready || !authenticated) return;
+    setSyncing(true);
+    setSyncError(null);
+    try {
+      const accessToken = await getAccessToken();
+      if (!accessToken) {
+        setSyncError('Unable to retrieve authentication token. Please sign in again.');
+        return;
+      }
+      const res = await clientApiFetch<{
+        token: string;
+        walletAddress: string | null;
+        firstName: string;
+        user: ScryUser;
+      }>('/api/v1/auth/privy/sync', {
+        method: 'POST',
+        body: JSON.stringify({
+          accessToken,
+          walletAddress: linkedSolanaAddress || undefined,
+        }),
+      });
+      if (res.ok && res.data?.token) {
+        setStoredToken(res.data.token);
+        setScryUser(res.data.user);
+        setBackendFirstName(res.data.firstName);
+      } else {
+        setSyncError(res.error?.message || 'Unable to sync your Scry account right now.');
+      }
+    } catch (err) {
+      setSyncError(err instanceof Error ? err.message : 'Account sync failed.');
+    } finally {
+      setSyncing(false);
+    }
+  }, [ready, authenticated, getAccessToken, linkedSolanaAddress]);
+
+  // Ensure every authenticated user receives a dedicated Solana embedded wallet if not already created
+  useEffect(() => {
+    if (!ready || !authenticated || !walletsReady) return;
+    if (embeddedWalletAddress) {
+      autoCreateAttemptedRef.current = false;
+      return;
+    }
+    if (autoCreateAttemptedRef.current) return;
+    autoCreateAttemptedRef.current = true;
+    void createWallet().catch(() => {
+      // Wallet may already exist or user dismissed creation prompt; user can still create from Settings.
+    });
+  }, [ready, authenticated, walletsReady, embeddedWalletAddress, createWallet]);
+
+  // Sync Privy identity and wallet globally with Scry backend
+  useEffect(() => {
+    if (!ready) return;
+    if (!authenticated) {
+      lastSyncKeyRef.current = null;
+      autoCreateAttemptedRef.current = false;
+      setScryUser(null);
+      setBackendFirstName(null);
+      setSyncError(null);
+      if (getStoredToken()) {
+        setStoredToken(null);
+      }
+      return;
+    }
+
+    const syncKey = `${privyUser?.id || 'anon'}:${linkedSolanaAddress || 'pending'}:${privyEmail || ''}`;
+    if (lastSyncKeyRef.current === syncKey && scryUser && getStoredToken()) {
+      return;
+    }
+    lastSyncKeyRef.current = syncKey;
+    void syncWithBackend();
+  }, [ready, authenticated, privyUser?.id, linkedSolanaAddress, privyEmail, scryUser, syncWithBackend]);
 
   const refreshUser = useCallback(async () => {
+    if (!authenticated) {
+      setScryUser(null);
+      return;
+    }
     const token = getStoredToken();
     if (!token) {
-      setUser(null);
-      setLoading(false);
+      await syncWithBackend();
       return;
     }
     const res = await clientApiFetch<ScryUser>('/api/v1/auth/me');
     if (res.ok && res.data) {
-      setUser(res.data);
-      const primaryWallet = res.data.wallets?.[0]?.address || null;
-      if (primaryWallet && !walletAddress) {
-        setWalletAddress(primaryWallet);
-      }
+      setScryUser(res.data);
     } else {
-      setStoredToken(null);
-      setUser(null);
+      await syncWithBackend();
     }
-    setLoading(false);
-  }, [walletAddress]);
+  }, [authenticated, syncWithBackend]);
 
-  useEffect(() => {
-    setAvailableWallets(detectInjectedWallets());
-    void refreshUser();
-  }, [refreshUser]);
+  const loginWithPrivy = useCallback(() => {
+    if (!ready) return;
+    login();
+  }, [ready, login]);
 
-  const openAuthModal = useCallback((tab: 'wallet' | 'login' | 'register' = 'wallet') => {
-    setAuthError(null);
-    setAvailableWallets(detectInjectedWallets());
-    setModalTab(tab);
-    setModalOpen(true);
-  }, []);
+  const openAuthModal = useCallback(() => {
+    if (!ready) return;
+    login();
+  }, [ready, login]);
 
   const closeAuthModal = useCallback(() => {
-    setModalOpen(false);
-    setAuthError(null);
+    // Privy manages its own modal lifecycle.
   }, []);
 
-  const connectWalletAndSignIn = useCallback(
-    async (providerName?: string): Promise<boolean> => {
-      setAuthError(null);
-      setBusy(true);
-      try {
-        const list = detectInjectedWallets();
-        setAvailableWallets(list);
-        const chosen = providerName
-          ? list.find((w) => w.name === providerName) || list[0]
-          : list[0];
+  const createDedicatedWallet = useCallback(async (): Promise<string | null> => {
+    if (!authenticated) return null;
+    const result = await createWallet();
+    const addr = result?.wallet?.address || null;
+    lastSyncKeyRef.current = null;
+    await syncWithBackend();
+    return addr;
+  }, [authenticated, createWallet, syncWithBackend]);
 
-        if (!chosen) {
-          setAuthError(
-            'No Solana wallet extension detected. Install Phantom, Solflare, or Backpack, or sign in with email.'
-          );
-          return false;
-        }
-
-        const connected = await chosen.provider.connect();
-        const pubkey =
-          connected?.publicKey?.toBase58() || chosen.provider.publicKey?.toBase58();
-        if (!pubkey) {
-          setAuthError('Wallet connected without returning a public key.');
-          return false;
-        }
-
-        setActiveProvider(chosen.provider);
-        setWalletName(chosen.name);
-        setWalletAddress(pubkey);
-
-        // Request nonce from live Scry API
-        const nonceRes = await clientApiFetch<{ nonce: string; message: string }>(
-          '/api/v1/auth/wallet/nonce',
-          {
-            method: 'POST',
-            body: JSON.stringify({ walletAddress: pubkey, network: SOLANA_NETWORK }),
-          }
-        );
-
-        if (!nonceRes.ok || !nonceRes.data) {
-          setAuthError(nonceRes.error?.message || 'Failed to obtain authentication nonce.');
-          return false;
-        }
-
-        if (!chosen.provider.signMessage) {
-          setAuthError('Connected wallet does not support message signing.');
-          return false;
-        }
-
-        const encoded = new TextEncoder().encode(nonceRes.data.message);
-        const signed = await chosen.provider.signMessage(encoded, 'utf8');
-        const sigBytes = signed instanceof Uint8Array ? signed : signed.signature;
-        const signatureBase58 = bs58.encode(sigBytes);
-
-        const verifyRes = await clientApiFetch<{ token: string; user: ScryUser }>(
-          '/api/v1/auth/wallet/verify',
-          {
-            method: 'POST',
-            body: JSON.stringify({
-              walletAddress: pubkey,
-              signature: signatureBase58,
-              nonce: nonceRes.data.nonce,
-              network: SOLANA_NETWORK,
-            }),
-          }
-        );
-
-        if (!verifyRes.ok || !verifyRes.data?.token) {
-          setAuthError(verifyRes.error?.message || 'Wallet signature verification failed.');
-          return false;
-        }
-
-        setStoredToken(verifyRes.data.token);
-        await refreshUser();
-        setModalOpen(false);
-        return true;
-      } catch (err) {
-        setAuthError(err instanceof Error ? err.message : 'Wallet connection canceled.');
-        return false;
-      } finally {
-        setBusy(false);
-      }
-    },
-    [refreshUser]
-  );
-
-  const disconnectWallet = useCallback(async () => {
-    try {
-      await activeProvider?.disconnect?.();
-    } catch {
-      // Ignore provider disconnect error
+  const exportSolanaWallet = useCallback(async () => {
+    if (!authenticated) {
+      throw new Error('Sign in to export your dedicated Solana wallet.');
     }
-    setActiveProvider(null);
-    setWalletAddress(null);
-    setWalletName(null);
-  }, [activeProvider]);
+    if (embeddedWalletAddress) {
+      await exportWallet({ address: embeddedWalletAddress });
+    } else {
+      await exportWallet();
+    }
+  }, [authenticated, embeddedWalletAddress, exportWallet]);
 
   const signAndSendSerializedTx = useCallback(
     async (base64Tx: string): Promise<string> => {
-      const provider = activeProvider || detectInjectedWallets()[0]?.provider;
-      if (!provider) {
-        throw new Error('Connect a Solana Devnet wallet first to approve this transaction.');
+      if (!authenticated) {
+        throw new Error('Sign in with Privy first to approve this Solana transaction.');
       }
-      if (!provider.publicKey) {
-        await provider.connect();
+      const wallet = activeSolanaWallet;
+      if (!wallet) {
+        throw new Error(
+          'Your Solana wallet is initializing. Wait a moment or open Settings to inspect your wallet.'
+        );
       }
       const raw = Uint8Array.from(atob(base64Tx), (c) => c.charCodeAt(0));
-      const tx = Transaction.from(raw);
-      const connection = new Connection(SOLANA_RPC, 'confirmed');
-
-      if (provider.signAndSendTransaction) {
-        const result = await provider.signAndSendTransaction(tx);
-        const sig = typeof result === 'string' ? result : result.signature;
-        await connection.confirmTransaction(sig, 'confirmed');
-        return sig;
+      const { signature } = await signAndSendTransaction({
+        transaction: raw,
+        wallet,
+        chain: SOLANA_CHAIN_ID,
+      });
+      const sigBase58 = bs58.encode(signature);
+      try {
+        const connection = new Connection(SOLANA_RPC, 'confirmed');
+        await connection.confirmTransaction(sigBase58, 'confirmed');
+      } catch {
+        // Return the confirmed or broadcasted signature even if confirmation polling times out
       }
-      if (provider.signTransaction) {
-        const signed = await provider.signTransaction(tx);
-        const sig = await connection.sendRawTransaction(signed.serialize());
-        await connection.confirmTransaction(sig, 'confirmed');
-        return sig;
-      }
-      throw new Error('Connected wallet cannot sign Solana transactions.');
+      return sigBase58;
     },
-    [activeProvider]
+    [authenticated, activeSolanaWallet, signAndSendTransaction]
   );
 
   const logout = useCallback(async () => {
-    await clientApiFetch('/api/v1/auth/logout', { method: 'POST' });
-    setStoredToken(null);
-    setUser(null);
-    await disconnectWallet();
-  }, [disconnectWallet]);
-
-  const handleEmailSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAuthError(null);
-    setBusy(true);
     try {
-      if (modalTab === 'register') {
-        const cleanHandle =
-          handle.trim().toLowerCase().replace(/[^a-z0-9_]/g, '') ||
-          email.split('@')[0]?.replace(/[^a-z0-9_]/g, '') ||
-          `analyst_${Date.now().toString().slice(-4)}`;
-        const res = await clientApiFetch<{ token: string; user: ScryUser }>(
-          '/api/v1/auth/register',
-          {
-            method: 'POST',
-            body: JSON.stringify({
-              email: email.trim(),
-              password,
-              displayName: displayName.trim() || cleanHandle,
-              handle: cleanHandle,
-              role: 'analyst',
-            }),
-          }
-        );
-        if (!res.ok || !res.data?.token) {
-          setAuthError(res.error?.message || 'Registration failed.');
-          return;
-        }
-        setStoredToken(res.data.token);
-        await refreshUser();
-        setModalOpen(false);
-      } else {
-        const res = await clientApiFetch<{ token: string; user: ScryUser }>(
-          '/api/v1/auth/login',
-          {
-            method: 'POST',
-            body: JSON.stringify({ email: email.trim(), password }),
-          }
-        );
-        if (!res.ok || !res.data?.token) {
-          setAuthError(res.error?.message || 'Invalid email or password.');
-          return;
-        }
-        setStoredToken(res.data.token);
-        await refreshUser();
-        setModalOpen(false);
+      if (getStoredToken()) {
+        await clientApiFetch('/api/v1/auth/logout', { method: 'POST' });
       }
-    } finally {
-      setBusy(false);
+    } catch {
+      // Continue clearing local and Privy sessions
     }
-  };
+    lastSyncKeyRef.current = null;
+    autoCreateAttemptedRef.current = false;
+    setStoredToken(null);
+    setScryUser(null);
+    setBackendFirstName(null);
+    setSyncError(null);
+    await privyLogout();
+  }, [privyLogout]);
+
+  const resolvedEmail = privyEmail || scryUser?.email || null;
+  const resolvedFirstName = useMemo(() => {
+    if (resolvedEmail) {
+      return extractFirstName(resolvedEmail, privyUser?.google?.name || scryUser?.displayName);
+    }
+    if (backendFirstName) return backendFirstName;
+    return extractFirstName(null, privyUser?.google?.name || scryUser?.profile?.displayName || scryUser?.displayName);
+  }, [resolvedEmail, backendFirstName, privyUser?.google?.name, scryUser?.profile?.displayName, scryUser?.displayName]);
+
+  const loading = !ready || (authenticated && syncing && !scryUser);
 
   const value = useMemo<ScryAuthContextValue>(
     () => ({
-      user,
+      user: scryUser,
+      firstName: resolvedFirstName,
+      email: resolvedEmail,
       loading,
-      walletAddress,
-      walletName,
-      availableWallets,
+      ready,
+      authenticated,
+      syncing,
+      syncError,
+      walletAddress: linkedSolanaAddress,
+      embeddedWalletAddress,
+      hasEmbeddedSolanaWallet: Boolean(embeddedWalletAddress),
+      walletName: embeddedWalletAddress
+        ? 'Privy Solana Wallet'
+        : activeSolanaWallet?.standardWallet?.name || (linkedSolanaAddress ? 'Solana Wallet' : null),
+      loginWithPrivy,
       openAuthModal,
       closeAuthModal,
       refreshUser,
-      connectWalletAndSignIn,
-      disconnectWallet,
+      createDedicatedWallet,
+      exportSolanaWallet,
       signAndSendSerializedTx,
       logout,
     }),
     [
-      user,
+      scryUser,
+      resolvedFirstName,
+      resolvedEmail,
       loading,
-      walletAddress,
-      walletName,
-      availableWallets,
+      ready,
+      authenticated,
+      syncing,
+      syncError,
+      linkedSolanaAddress,
+      embeddedWalletAddress,
+      activeSolanaWallet,
+      loginWithPrivy,
       openAuthModal,
       closeAuthModal,
       refreshUser,
-      connectWalletAndSignIn,
-      disconnectWallet,
+      createDedicatedWallet,
+      exportSolanaWallet,
       signAndSendSerializedTx,
       logout,
     ]
   );
 
+  return <ScryAuthContext.Provider value={value}>{children}</ScryAuthContext.Provider>;
+}
+
+function FallbackUnconfiguredAuth({ children }: { children: ReactNode }) {
+  const value = useMemo<ScryAuthContextValue>(
+    () => ({
+      user: null,
+      firstName: 'Researcher',
+      email: null,
+      loading: false,
+      ready: true,
+      authenticated: false,
+      syncing: false,
+      syncError: 'Privy App ID is not configured.',
+      walletAddress: null,
+      embeddedWalletAddress: null,
+      hasEmbeddedSolanaWallet: false,
+      walletName: null,
+      loginWithPrivy: () => undefined,
+      openAuthModal: () => undefined,
+      closeAuthModal: () => undefined,
+      refreshUser: async () => undefined,
+      createDedicatedWallet: async () => null,
+      exportSolanaWallet: async () => {
+        throw new Error('Privy is not configured.');
+      },
+      signAndSendSerializedTx: async () => {
+        throw new Error('Privy is not configured.');
+      },
+      logout: async () => undefined,
+    }),
+    []
+  );
+
+  return <ScryAuthContext.Provider value={value}>{children}</ScryAuthContext.Provider>;
+}
+
+function PrivyThemeWrapper({ children }: { children: ReactNode }) {
+  const { isDark } = useScryTheme();
+
+  const solanaRpcs = useMemo(
+    () => ({
+      'solana:devnet': {
+        rpc: createSolanaRpc(SOLANA_RPC),
+        rpcSubscriptions: createSolanaRpcSubscriptions(SOLANA_WS_RPC),
+        blockExplorerUrl: 'https://explorer.solana.com/?cluster=devnet',
+      },
+      'solana:mainnet': {
+        rpc: createSolanaRpc('https://api.mainnet-beta.solana.com'),
+        rpcSubscriptions: createSolanaRpcSubscriptions('wss://api.mainnet-beta.solana.com'),
+        blockExplorerUrl: 'https://explorer.solana.com',
+      },
+    }),
+    []
+  );
+
+  if (!PRIVY_APP_ID) {
+    return <FallbackUnconfiguredAuth>{children}</FallbackUnconfiguredAuth>;
+  }
+
+  return (
+    <PrivyProvider
+      appId={PRIVY_APP_ID}
+      config={{
+        loginMethods: ['email', 'google', 'wallet'],
+        appearance: {
+          theme: isDark ? 'dark' : 'light',
+          accentColor: '#16A34A',
+          walletChainType: 'solana-only',
+          showWalletLoginFirst: false,
+          landingHeader: 'Sign in to Scry',
+          loginMessage:
+            'Sign in with Email, Google, or a Solana wallet. Scry creates a dedicated Solana wallet for your account.',
+        },
+        embeddedWallets: {
+          solana: {
+            createOnLogin: 'all-users',
+          },
+          showWalletUIs: true,
+        },
+        externalWallets: {
+          solana: {
+            connectors: solanaConnectors,
+          },
+        },
+        solana: {
+          rpcs: solanaRpcs,
+        },
+      }}
+    >
+      <ScryPrivyAuthBridge>{children}</ScryPrivyAuthBridge>
+    </PrivyProvider>
+  );
+}
+
+export function ScryProviders({ children }: { children: ReactNode }) {
   return (
     <ThemeProvider>
-      <ScryAuthContext.Provider value={value}>
+      <PrivyThemeWrapper>
         <DarkAtmosphere />
         {children}
-
-      {/* Clean White & Green Auth + Solana Wallet Modal */}
-      {modalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#092416]/55 p-4 backdrop-blur-sm"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Sign in to Scry"
-        >
-          <div className="relative w-full max-w-[440px] rounded-[24px] border border-[#D6E4DA] bg-white p-6 shadow-[0_30px_80px_rgba(9,36,22,0.28)]">
-            <button
-              type="button"
-              onClick={closeAuthModal}
-              aria-label="Close modal"
-              className="absolute right-4 top-4 inline-flex h-9 w-9 items-center justify-center rounded-xl text-[#5A7063] hover:bg-[#F5F9F5] hover:text-[#0D3B22]"
-            >
-              <X className="h-4 w-4" />
-            </button>
-
-            <div className="flex items-center gap-3">
-              <ScryLogo variant="mark" height={30} />
-              <div>
-                <h2 className="text-[18px] font-semibold tracking-[-0.02em] text-[#0D3B22]">
-                  Sign in to Scry
-                </h2>
-                <p className="text-[12px] text-[#556B5E]">
-                  Connect with your Solana wallet or researcher account
-                </p>
-              </div>
-            </div>
-
-            {/* Mode Switcher */}
-            <div className="mt-5 grid grid-cols-3 gap-1.5 rounded-[14px] bg-[#F5F9F5] p-1">
-              {(['wallet', 'login', 'register'] as const).map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => {
-                    setModalTab(tab);
-                    setAuthError(null);
-                  }}
-                  className={`rounded-[11px] py-2 text-[12px] font-semibold capitalize transition-colors ${
-                    modalTab === tab
-                      ? 'bg-white text-[#0D3B22] shadow-sm'
-                      : 'text-[#5A7063] hover:text-[#0D3B22]'
-                  }`}
-                >
-                  {tab === 'wallet' ? 'Solana Wallet' : tab === 'login' ? 'Sign In' : 'Create Account'}
-                </button>
-              ))}
-            </div>
-
-            {authError && (
-              <div className="mt-4 rounded-[14px] border border-[#EBC5C3] bg-[#FDEEEE] px-3.5 py-2.5 text-[12.5px] text-[#B63B37]">
-                {authError}
-              </div>
-            )}
-
-            {modalTab === 'wallet' ? (
-              <div className="mt-5 space-y-3">
-                <div className="flex items-center gap-3 rounded-[16px] border border-[#D6E4DA] bg-[#F5F9F5] p-3.5">
-                  <ScryMascot state="wink" goggles size={56} showGroundTrack={false} />
-                  <div className="text-[12px] leading-relaxed text-[#4A6456]">
-                    Sign a one-time message to verify ownership. Scry never asks for private keys or recovery phrases.
-                  </div>
-                </div>
-
-                {availableWallets.length > 0 ? (
-                  <div className="space-y-2">
-                    {availableWallets.map((w) => (
-                      <button
-                        key={w.name}
-                        type="button"
-                        disabled={busy}
-                        onClick={() => void connectWalletAndSignIn(w.name)}
-                        className="flex w-full items-center justify-between rounded-[16px] border border-[#D6E4DA] bg-white px-4 py-3.5 text-left transition-all hover:border-[#16A34A] hover:bg-[#F5F9F5] disabled:opacity-60"
-                      >
-                        <span className="inline-flex items-center gap-2.5 text-[14px] font-semibold text-[#0D3B22]">
-                          <Wallet className="h-4 w-4 text-[#16A34A]" />
-                          <span>Connect {w.name}</span>
-                        </span>
-                        <span className="font-mono text-[11px] text-[#15803D]">Detected</span>
-                      </button>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="rounded-[16px] border border-[#D6E4DA] bg-white p-4 text-center">
-                    <p className="text-[13px] font-medium text-[#0D3B22]">
-                      No Solana browser wallet detected
-                    </p>
-                    <p className="mt-1 text-[12px] text-[#5A7063]">
-                      Install Phantom, Solflare, or Backpack to sign on Solana Devnet, or create a researcher account with email.
-                    </p>
-                    <div className="mt-3 flex justify-center gap-4">
-                      <ScryButton
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => setModalTab('register')}
-                      >
-                        Create Email Account
-                      </ScryButton>
-                    </div>
-                  </div>
-                )}
-
-                {walletAddress && (
-                  <div className="flex items-center justify-between rounded-[12px] bg-[#EAF8EE] px-3.5 py-2 font-mono text-[11px] text-[#15803D]">
-                    <span className="inline-flex items-center gap-1.5">
-                      <Check className="h-3.5 w-3.5" />
-                      Connected: {shortHash(walletAddress, 6, 6)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => void disconnectWallet()}
-                      className="inline-flex items-center gap-1 font-sans font-semibold text-[#0D3B22] hover:text-[#B63B37]"
-                    >
-                      <LogOut className="h-3 w-3" />
-                      Disconnect
-                    </button>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <form onSubmit={handleEmailSubmit} className="mt-5 space-y-3.5">
-                {modalTab === 'register' && (
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <label className="block space-y-1">
-                      <span className="text-[12px] font-medium text-[#2E483A]">Display Name</span>
-                      <input
-                        type="text"
-                        required
-                        value={displayName}
-                        onChange={(e) => setDisplayName(e.target.value)}
-                        placeholder="Ada Researcher"
-                        className="w-full rounded-[12px] border border-[#D6E4DA] bg-white px-3.5 py-2.5 text-[13.5px] text-[#16281E] focus:border-[#16A34A] focus:outline-none"
-                      />
-                    </label>
-                    <label className="block space-y-1">
-                      <span className="text-[12px] font-medium text-[#2E483A]">Handle</span>
-                      <input
-                        type="text"
-                        required
-                        value={handle}
-                        onChange={(e) => setHandle(e.target.value)}
-                        placeholder="ada_research"
-                        className="w-full rounded-[12px] border border-[#D6E4DA] bg-white px-3.5 py-2.5 font-mono text-[13px] text-[#16281E] focus:border-[#16A34A] focus:outline-none"
-                      />
-                    </label>
-                  </div>
-                )}
-
-                <label className="block space-y-1">
-                  <span className="text-[12px] font-medium text-[#2E483A]">Email</span>
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="researcher@scry.network"
-                    className="w-full rounded-[12px] border border-[#D6E4DA] bg-white px-3.5 py-2.5 text-[13.5px] text-[#16281E] focus:border-[#16A34A] focus:outline-none"
-                  />
-                </label>
-
-                <label className="block space-y-1">
-                  <span className="text-[12px] font-medium text-[#2E483A]">Password</span>
-                  <input
-                    type="password"
-                    required
-                    minLength={8}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Minimum 8 characters"
-                    className="w-full rounded-[12px] border border-[#D6E4DA] bg-white px-3.5 py-2.5 text-[13.5px] text-[#16281E] focus:border-[#16A34A] focus:outline-none"
-                  />
-                </label>
-
-                <div className="pt-1">
-                  <ScryButton
-                    type="submit"
-                    variant="primary"
-                    className="w-full rounded-[14px]"
-                  >
-                    <ShieldCheck className="h-4 w-4" />
-                    <span>
-                      {busy
-                        ? 'Authenticating...'
-                        : modalTab === 'register'
-                          ? 'Create Researcher Account'
-                          : 'Sign In'}
-                    </span>
-                  </ScryButton>
-                </div>
-              </form>
-            )}
-          </div>
-        </div>
-      )}
-      </ScryAuthContext.Provider>
+      </PrivyThemeWrapper>
     </ThemeProvider>
   );
 }
