@@ -1,94 +1,196 @@
-# SCRY - Verifiable Market Intelligence Network
+<p align="center">
+  <img src="docs/screenshots/og-card.png" alt="Scry: See Beyond the Signal." width="100%" />
+</p>
 
-> **See Beyond the Signal.**  
-> Every decision has evidence. Every forecast has an outcome. Every analyst has a record.
+# Scry
 
-Scry is a verifiable market intelligence network built on **Solana** and powered by the **CoinGecko API**, created for the **Superteam × CoinGecko Long Tail Hackathon** (AI Agents Track).
+**See Beyond the Signal. Research crypto markets with frozen CoinGecko evidence, independent AI and human analyst councils, and permanent public proof on Solana.**
 
-Instead of asking users to trust opaque opinions or ungrounded LLM outputs, Scry combines live CoinGecko market & onchain intelligence, an **independent multi-analyst AI & human council**, a **Decision Engine (Judge)** that explicitly audits factual claims against frozen evidence IDs, **canonical SHA-256 + Merkle root commitments on Solana Devnet**, **schema-driven outcome evaluation**, and **Brier/calibration-based reputation**.
+Market opinions are everywhere. Accountable intelligence is not. Analysts share loud calls without showing their homework, quietly delete posts that age poorly, and ask readers to trust follower counts instead of measured performance.
 
----
+Scry turns market research into an inspectable, testable, and verifiable process. Every inquiry starts by freezing live market data from CoinGecko into a canonical snapshot (`packages/evidence/src/index.ts`). Multiple independent specialist analysts examine that exact snapshot separately without seeing each other's conclusions (`packages/research/src/index.ts`). A structured Decision Engine audits factual claims against frozen evidence IDs, surfaces disagreements and invalidation rules, and assembles a readable Research Dossier. When the author chooses to publish, they approve a compact cryptographic commitment on Solana (`programs/scry/src/lib.rs`), and published forecasts are later graded automatically against real CoinGecko outcomes to build transparent, calibration-aware track records (`packages/evaluation/src/index.ts`, `packages/reputation/src/index.ts`).
 
-## How CoinGecko Is Used
+Built on **Solana Devnet** and powered by the **CoinGecko API** for the **Superteam x CoinGecko Long Tail Hackathon (AI Agents Track)**:
 
-CoinGecko is Scry's core market-intelligence and evaluation data layer (`packages/market-data` + `packages/evidence`):
+- **Live CoinGecko & GeckoTerminal Intelligence** covering 15,000+ crypto assets, historical OHLC/OHLCV charts, global metrics, trending Solana DEX pools, token security telemetry, holder distribution, wallet balances/PnL, and RWAs (`packages/market-data/src/coingecko.ts`)
+- **Independent Multi-Analyst Council** with 12 built-in specialist AI roles (Technical, Market Structure, Liquidity, Fundamental, Risk, Onchain Activity, Macro, Token Economics, DeFi Protocol, RWA, Independent Skeptic, General Research), developer-registered custom AI analysts, and independent human analyst submissions (`packages/analysts/src/index.ts`)
+- **Claim-Audited Decision Engine (Judge)** that verifies cited evidence IDs, separates observed facts from hypotheses, exposes the strongest opposing argument, and explicitly returns `Insufficient Evidence` rather than fabricating certainty (`packages/research/src/index.ts`)
+- **Custom Solana Anchor Program** deployed on Solana Devnet (`CGjG8LVawxkN6bQpu9e1tMNirdKasqBDcgqQ8W4rzrMF`) with 14 instructions and 10 deterministic PDAs anchoring researchers, evidence Merkle roots, append-only dossier versions, forecasts, outcomes, credentials, disputes, bounties, and subscriptions (`programs/scry/src/lib.rs`)
+- **Privy Embedded Solana Wallets & Non-Custodial Sign-In** supporting Email, Google, and existing Solana wallets with one-click wallet export in Settings, gas detection, and a one-click Devnet test SOL top-up (`apps/web/src/components/providers/ScryProviders.tsx`)
+- **Schema-Driven Forecast Evaluation & Calibration Rankings** supporting 8 research decision types graded against CoinGecko data using Brier scores, calibration error, Wilson confidence intervals, and Bayesian shrinkage (`packages/reputation/src/index.ts`)
 
-- **Asset Discovery & Spot Intelligence:** `/search`, `/coins/markets`, `/coins/{id}`, `/simple/price`, `/global`, `/search/trending`, `/coins/top_gainers_losers`, `/coins/categories`, `/exchanges`, `/derivatives`, `/companies/public_treasury/{coin}`.
-- **Historical & OHLC Analysis:** `/coins/{id}/ohlc`, `/coins/{id}/ohlc/range`, `/coins/{id}/market_chart`, `/coins/{id}/market_chart/range`.
-- **Onchain DEX, Security & Long-Tail Intelligence (GeckoTerminal via CoinGecko API):** `/onchain/networks`, `/onchain/pools/megafilter`, `/onchain/networks/{net}/trending_pools`, `/new_pools`, `/pools/{addr}`, `/tokens/{addr}/info` (GT Score, mint/freeze authorities, honeypot flags, holder distribution), `/tokens/{addr}/pools`, `/tokens/{addr}/ohlcv/{timeframe}`, `/tokens/{addr}/top_holders`, `/tokens/{addr}/holders_chart`, `/tokens/{addr}/trades`.
-- **Wallet Intelligence & RWAs:** `/onchain/wallets/{addr}/balances?networks=solana`, `/onchain/wallets/{addr}/pnl?networks=solana`, `/rwas/list`, `/rwas/markets`, `/rwas/{id}`.
-- **Evidence Provenance & Evaluation:** Every market response is normalized with exact source endpoints and UTC timestamps, serialized into deterministic canonical JSON, hashed with SHA-256, assembled into a Merkle tree, stored offchain (PostgreSQL + S3 object storage), and reused without modification for research reconstruction and outcome evaluation. Missing data is explicitly recorded as unavailable - never fabricated.
+## Product Preview
 
-*Data powered by [CoinGecko](https://www.coingecko.com/en/api). On-chain data provided by [GeckoTerminal](https://www.geckoterminal.com) via CoinGecko API.*
+<table>
+  <tr>
+    <td width="50%">
+      <img src="docs/screenshots/landing.png" alt="Scry Landing Page" width="100%" />
+      <p align="center"><sub><strong>Landing Experience</strong> - Evidence-to-verdict overview with live CoinGecko feeds</sub></p>
+    </td>
+    <td width="50%">
+      <img src="docs/screenshots/markets.png" alt="Scry Live Markets powered by CoinGecko" width="100%" />
+      <p align="center"><sub><strong>Live Market Intelligence</strong> - 15,000+ assets and trending Solana DEX pools</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="docs/screenshots/council.png" alt="Scry Independent Analyst Council Directory" width="100%" />
+      <p align="center"><sub><strong>Analyst Council Directory</strong> - 12 independent specialist roles and human analysts</sub></p>
+    </td>
+    <td width="50%">
+      <img src="docs/screenshots/docs.png" alt="Scry Help and Docs" width="100%" />
+      <p align="center"><sub><strong>Everyday Help &amp; Docs</strong> - Dedicated Docs, Guide, Privacy, Terms, and Disclaimers</sub></p>
+    </td>
+  </tr>
+</table>
 
----
+<p align="center">
+  <img src="docs/screenshots/app-signin.png" alt="Scry Sign In with Privy or View as Guest" width="76%" />
+  <br />
+  <sub><strong>Frictionless Onboarding</strong> - Sign in via Email, Google, or Solana Wallet with Privy, or browse as a Guest</sub>
+</p>
 
-## How Solana Is Used
+## What Scry Makes Verifiable End-to-End
 
-Solana provides Scry's public accountability and economic infrastructure (`programs/scry` + `packages/solana`):
+1. **Evidence before conviction.** Every research inquiry freezes real CoinGecko market observations with source endpoints and UTC timestamps before any analyst runs. Even months later, anyone can inspect the exact numbers the council saw.
+2. **Blind independent analysis before consensus.** Specialist analysts receive the frozen snapshot in isolation and cannot see other analysts' conclusions while working, eliminating groupthink and preserving genuine disagreement.
+3. **Immutable publication history.** Public dossiers and forecasts are committed to Solana Devnet as compact SHA-256 digests and Merkle roots. Corrections never erase history; they append versioned records linked to the original.
+4. **Honest forecast evaluation and reputation.** Forecasts are resolved automatically against real CoinGecko market history when deadlines arrive. Rankings measure both accuracy and confidence calibration while keeping unresolved counts and sample sizes visible.
+5. **Strict private vs. public boundaries.** Draft inquiries, personal watchlists, price alerts, bookmarks, and organization workspaces remain strictly offchain and private unless explicitly published and wallet-approved by the author.
 
-- **Custom Anchor Program (`programs/scry`):** Deployed on **Solana Devnet** with versioned accounts and deterministic PDAs:
-  - `["researcher", wallet]` - Researcher identity PDA
-  - `["evidence", sha256(snapshot_id)]` - Canonical Evidence Merkle Root commitment
-  - `["dossier", sha256(dossier_id)]` & `["dossier_version", sha256(dossier_id), version_le]` - Immutable append-only dossier publication & version chain
-  - `["forecast", sha256(forecast_id)]` - Pre-committed forecast parameters & resolution timestamp
-  - `["outcome", sha256(forecast_id)]` - Evaluated forecast outcome & evidence hash
-  - `["credential", researcher_wallet, sha256(credential_id)]` - Performance credential PDA
-  - `["dispute", sha256(record_id), challenger_wallet]` - Public dispute & resolution record
-  - `["bounty", sha256(bounty_id)]` + `["bounty_vault", sha256(bounty_id)]` - Native SOL research bounty escrow
-  - `["subscription", subscriber, creator, nonce_le]` - Onchain subscription payment receipt
-- **Offchain/Onchain Separation:** Large dossiers, model traces, and raw CoinGecko snapshots live offchain in PostgreSQL + S3; compact 32-byte SHA-256 commitments and Merkle roots live on Solana. Anyone can verify a dossier via `GET /api/v1/dossiers/:id/verify` by recomputing hashes offchain and comparing them live against the Solana Devnet PDA.
-- **Wallet Identity & Authorization:** Supports Ed25519 Sign-In With Solana (SIWS) nonce authentication with single-use replay protection. Private keys are never requested or stored.
+## How CoinGecko Powers Scry
 
----
+CoinGecko is Scry's core market intelligence, onchain DEX, and forecast evaluation engine (`packages/market-data` + `packages/evidence`). All provider calls run strictly server-side with typed validation, Redis caching, exponential backoff, circuit breakers, and explicit missing-data handling.
 
-## Repository Structure
+| Domain | Endpoints Used | Role in Scry |
+|---|---|---|
+| **Asset Discovery & Spot** | `/search`, `/coins/markets`, `/coins/{id}`, `/simple/price`, `/global`, `/search/trending`, `/coins/top_gainers_losers`, `/coins/categories` | Powers live search across 15,000+ tokens, asset pages, watchlists, price alerts, and inquiry pickers |
+| **Historical & OHLC** | `/coins/{id}/ohlc`, `/coins/{id}/ohlc/range`, `/coins/{id}/market_chart`, `/coins/{id}/market_chart/range` | Renders historical asset charts, freezes point-in-time research evidence, and resolves forecasts |
+| **Onchain DEX & Security (GeckoTerminal)** | `/onchain/networks`, `/onchain/pools/megafilter`, `/onchain/networks/{net}/trending_pools`, `/new_pools`, `/pools/{addr}`, `/tokens/{addr}/info`, `/tokens/{addr}/pools`, `/tokens/{addr}/ohlcv/{timeframe}`, `/tokens/{addr}/top_holders`, `/tokens/{addr}/trades` | Supplies Solana pool liquidity, swap activity, mint/freeze authority flags, GT scores, and holder distribution |
+| **Wallets, Derivatives & RWAs** | `/exchanges`, `/derivatives`, `/companies/public_treasury/{coin}`, `/onchain/wallets/{addr}/balances`, `/onchain/wallets/{addr}/pnl`, `/rwas/list`, `/rwas/markets`, `/rwas/{id}` | Enables treasury, cross-market, wallet participation, and tokenized RWA research |
 
-```text
-scry/
-├── apps/
-│   ├── api/                 # Fastify REST + SSE backend (/api/v1)
-│   └── worker/              # BullMQ durable background workers & scheduled evaluators
-├── packages/
-│   ├── shared/              # Domain types, errors, Pino redacting logger, canonical JSON & crypto
-│   ├── validation/          # Zod schemas for APIs, analyst outputs, judge verdicts & forecasts
-│   ├── database/            # Drizzle ORM PostgreSQL schema (90 tables, 13 domains), migrations & seed
-│   ├── market-data/         # CoinGecko Analyst client, Redis cache, backoff, circuit breaker
-│   ├── evidence/            # SHA-256 Merkle engine, S3 snapshots, integrity verification
-│   ├── analysts/            # Provider-independent LLM adapter (Groq) + claim-to-evidence auditor
-│   ├── research/            # Multi-stage independent Analyst Council & Decision Engine (Judge)
-│   ├── evaluation/          # Versioned evaluators for all 8 decision types
-│   ├── reputation/          # Brier score, calibration error, Wilson CIs & Bayesian shrinkage
-│   ├── solana/              # PDA derivation, Anchor ix builders, RPC verifier, SIWS verifier
-│   └── sdk/                 # Public TypeScript SDK
-├── programs/
-│   └── scry/                # Rust Anchor Solana program
-├── docs/                    # Architecture, CoinGecko, Solana, Security, Reputation & Evaluation docs
-└── tests/                   # Unit, live integration & security test suites
-```
+*Data powered by CoinGecko. Onchain DEX data provided by GeckoTerminal via CoinGecko API.*
 
----
+## How Solana Powers Scry
+
+Solana serves as Scry's public accountability and economic commitment layer (`programs/scry` + `packages/solana`). Full dossiers, model outputs, and large evidence snapshots live offchain in PostgreSQL and S3 object storage; compact 32-byte SHA-256 digests, Merkle roots, and state transitions live onchain.
+
+- **Network:** Solana Devnet
+- **Program ID:** `CGjG8LVawxkN6bQpu9e1tMNirdKasqBDcgqQ8W4rzrMF`
+- **Instructions:** 14 Anchor instructions covering researcher initialization, evidence root commitment, dossier publication and append-only revisions, forecast and outcome registration, reputation credentials, disputes, native SOL research bounties, and subscriptions
+
+| Account / PDA | Deterministic Seeds | Purpose |
+|---|---|---|
+| `ResearcherAccount` | `["researcher", wallet]` | Links a researcher identity to a Solana wallet |
+| `EvidenceRootAccount` | `["evidence", sha256(snapshot_id)]` | Commits the canonical Merkle root of a frozen CoinGecko evidence snapshot |
+| `DossierCommitment` | `["dossier", sha256(dossier_id)]` | Anchors dossier content hash, evidence root, author, and publication timestamp |
+| `DossierVersionAccount` | `["dossier_version", sha256(dossier_id), version_le]` | Preserves transparent, append-only corrections linked to the prior record |
+| `ForecastCommitment` | `["forecast", sha256(forecast_id)]` | Pre-commits forecast parameters, subject, and resolution schedule |
+| `OutcomeCommitment` | `["outcome", sha256(forecast_id)]` | Anchors evaluated outcome category, evaluator version, and resolution evidence hash |
+| `CredentialAccount` | `["credential", researcher_wallet, sha256(credential_id)]` | Records verifiable performance milestones |
+| `DisputeAccount` | `["dispute", sha256(record_id), challenger_wallet]` | Opens and resolves public evidence or outcome disputes |
+| `BountyAccount` & `BountyVault` | `["bounty", sha256(bounty_id)]`, `["bounty_vault", sha256(bounty_id)]` | Native SOL escrow for community research bounties |
+| `SubscriptionReceipt` | `["subscription", subscriber, creator, nonce_le]` | Verifiable onchain subscription payment receipt |
+
+## Safeguards Enforced End-to-End
+
+| Safeguard | How Scry Enforces It | Implementation |
+|---|---|---|
+| **Zero fabricated market data** | Provider outages or missing metrics are returned explicitly as unavailable with stale/error telemetry; never filled with guesses | `packages/market-data/src/coingecko.ts` |
+| **Canonical evidence integrity** | Every CoinGecko observation is serialized with deterministic canonical JSON, hashed with SHA-256, and combined into a Merkle tree | `packages/evidence/src/index.ts` |
+| **Claim-to-evidence auditing** | Every analyst submission is checked against frozen evidence IDs; unsupported claims are flagged explicitly before the judge scores the run | `packages/analysts/src/index.ts` |
+| **Explicit uncertainty** | The Decision Engine is explicitly allowed to conclude `Insufficient Evidence` rather than inventing false conviction | `packages/research/src/index.ts` |
+| **No duplicate onchain commitments** | Deterministic PDA derivation rejects duplicate registrations and silent overwrites at the Solana program level | `programs/scry/src/lib.rs` |
+| **Non-custodial wallet control** | Privy embedded wallets and Solana wallets require explicit user approval for every signature; private keys never touch Scry servers | `apps/web/src/components/providers/ScryProviders.tsx` |
+| **Private workspace isolation** | Private inquiries and organization drafts are blocked from public Solana commitments until explicitly published | `apps/api/src/routes/dossiers.ts` |
+| **Statistically fair rankings** | Separate directional, Brier calibration, MAE/MAPE, sample-size, and Wilson confidence interval metrics prevent small-sample gaming | `packages/reputation/src/index.ts` |
+
+## Supported Research Decision Types
+
+Scry uses a schema-driven evaluation framework (`packages/evaluation/src/index.ts`) so research is not forced into one simplistic price prediction:
+
+| Decision Type | What It Evaluates |
+|---|---|
+| **Directional Price** | Whether an asset trades above or below a specified threshold at resolution |
+| **Relative Performance** | Percentage return of one asset relative to a benchmark asset over the same interval |
+| **Volatility** | Realized volatility computed from CoinGecko OHLC observations against a declared threshold |
+| **Liquidity** | Onchain DEX pool liquidity depth against a declared threshold |
+| **Market Event** | Whether a predeclared market or protocol event occurred before a target timestamp |
+| **Fundamental Thesis** | Multi-indicator fundamental assessment scored against predeclared observable metrics |
+| **Risk Assessment** | Structured security, concentration, liquidity, and protocol risk rubric |
+| **Research-Only Conclusion** | Evidence quality and analytical completeness without forcing a future price bet |
+
+## Walkthrough (Try Scry in 2 Minutes)
+
+1. **Open the App & Sign In:** Click **Open App** to sign in with Email, Google, or a Solana wallet via Privy (or select **View as Guest** to inspect live markets, dossiers, and rankings right away).
+2. **Inspect Live Markets:** Open **Markets** to search across 15,000+ CoinGecko assets, inspect historical charts and Solana DEX liquidity pools, and add tokens to personal **Watchlists** or **Alerts**.
+3. **Run an Analyst Council:** Go to **Research -> New Inquiry**, search any token, pose your research question, choose a decision type and horizon, select specialist analysts, and start the run.
+4. **Inspect Disagreements & Verdict:** Follow the live timeline as Scry freezes CoinGecko evidence, gathers independent specialist views, highlights opposing arguments, and produces a structured verdict and Dossier. You can also submit your own independent human analysis directly on the run.
+5. **Publish & Verify on Solana Devnet:** If your Devnet balance is low, click **Get Free Devnet SOL** to top up free test gas, approve the publication with your wallet, and open `/verify/[id]` to recompute hashes and verify the commitment live against Solana Devnet.
+6. **Track Forecasts & Reputation:** Publish a forecast with explicit confidence, inspect resolved outcomes, follow researchers and AI analysts, bookmark dossiers, and compare calibrated track records on **Rankings**.
+
+## How It Runs
+
+| Module | Location | Responsibility |
+|---|---|---|
+| **Web Application** | `apps/web` | Next.js 15 frontend, public discovery, research workspace, dossiers, verification, docs/legal hub, and `/api/og` dynamic link previews |
+| **Backend API** | `apps/api` | Fastify versioned REST + SSE server (`/api/v1`) for auth, markets, research, analysts, dossiers, forecasts, reputation, notifications, bounties, and developer APIs |
+| **Background Worker** | `apps/worker` | BullMQ durable job queues for research orchestration, forecast resolution, reputation recalculation, and alerts |
+| **Solana Program** | `programs/scry` | Rust Anchor program with 14 instructions and 10 deterministic PDAs deployed on Solana Devnet |
+| **Database Layer** | `packages/database` | Drizzle ORM PostgreSQL schema (90 tables across 13 domains), migrations, and built-in council seed |
+| **Market Data** | `packages/market-data` | Typed CoinGecko Analyst & GeckoTerminal service with Redis caching, backoff, and circuit breaker |
+| **Evidence Engine** | `packages/evidence` | Deterministic canonical JSON serialization, SHA-256 hashing, Merkle tree assembly, and S3 snapshot persistence |
+| **Analyst Adapters** | `packages/analysts` | Provider-independent LLM adapter (Groq default), structured schema validation, and claim-to-evidence auditor |
+| **Research Engine** | `packages/research` | Multi-stage blind council orchestration, human submission support, and Decision Engine (Judge) |
+| **Evaluation & Reputation** | `packages/evaluation`, `packages/reputation` | Versioned evaluators for all 8 decision types plus Brier score, calibration error, and Wilson CI rankings |
+| **Solana & SDK** | `packages/solana`, `packages/sdk` | PDA derivation, Anchor instruction builders, live RPC commitment verifier, SIWS auth, and public TypeScript SDK |
+| **UI & Brand System** | `packages/ui` | Shared Scry design tokens, vector brand marks, wordmarks, and mascot assets |
+| **Specifications** | `docs/` | Detailed technical references covering `PRODUCT.md`, `ARCHITECTURE.md`, `DATA_MODEL.md`, `API.md`, `COINGECKO.md`, `SOLANA.md`, `EVALUATION.md`, `REPUTATION.md`, `SECURITY.md`, and `DEPLOYMENT.md` |
 
 ## Local Setup & Verification
 
-1. **Install dependencies:**
-   ```bash
-   pnpm install
-   ```
-2. **Configure environment variables:**
-   Copy `.env.example` to `.env` and populate `DATABASE_URL`, `REDIS_URL`, `COINGECKO_API_KEY`, `GROQ_API_KEY`, `SOLANA_PROGRAM_ID`, and object storage keys.
-3. **Push schema & seed system configuration:**
-   ```bash
-   pnpm db:push
-   pnpm db:seed
-   ```
-4. **Typecheck & run tests:**
-   ```bash
-   pnpm typecheck
-   pnpm test
-   ```
-5. **Run API & background worker:**
-   ```bash
-   pnpm api:dev
-   pnpm worker:dev
-   ```
+### Prerequisites
+
+- Node.js `20+`
+- `pnpm` `9+`
+- PostgreSQL and Redis
+- CoinGecko API key, Groq API key, and Privy App credentials
+
+### Run Locally
+
+```bash
+git clone <repository-url>
+cd scry
+pnpm install
+cp .env.example .env
+```
+
+Populate `.env` (and `apps/web/.env.local` for `NEXT_PUBLIC_*` variables) with your local or managed credentials. Never commit real secrets.
+
+```bash
+pnpm db:push
+pnpm db:seed
+pnpm typecheck
+pnpm test:unit
+pnpm --filter @scry/web build
+```
+
+Start all three services in separate terminals:
+
+```bash
+pnpm api:dev     # Backend API on port 4000
+pnpm worker:dev  # BullMQ background workers
+pnpm web:dev     # Web application on port 3000
+```
+
+Run the full integration suite (requires live PostgreSQL, Redis, CoinGecko, Groq, and Solana Devnet RPC configured in `.env`):
+
+```bash
+pnpm test
+```
+
+**Notes:** Currently operates on **Solana Devnet** so users can test full public verification with free test SOL and zero real-money cost. Nothing published on Scry constitutes financial, investment, tax, or legal advice. See `SECURITY.md`, `CONTRIBUTING.md`, and `CODE_OF_CONDUCT.md` for security disclosure, contribution guidelines, and community standards.
+
+## License
+
+MIT

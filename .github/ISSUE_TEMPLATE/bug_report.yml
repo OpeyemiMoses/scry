@@ -1,0 +1,53 @@
+name: Bug Report
+description: Report a bug in Scry web app, API, worker, or Solana program
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting an issue. Please share enough detail so we can reproduce and fix it quickly.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Area
+      options:
+        - Web App (apps/web)
+        - Backend API (apps/api)
+        - Background Worker (apps/worker)
+        - Solana Program (programs/scry)
+        - Market Data / CoinGecko (packages/market-data)
+        - Research / Analyst Council (packages/research)
+        - Evaluation / Reputation (packages/evaluation, packages/reputation)
+        - Documentation
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug clearly, including what you expected to happen instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      description: List the exact steps needed to reproduce the issue.
+      placeholder: |
+        1. Go to '...'
+        2. Click on '...'
+        3. Observe error '...'
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs, Screenshots, or Transaction Signature
+      description: Paste any error output, browser console messages, screenshots, or Solana Devnet transaction signature.
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, browser, Node version, and wallet (if applicable).
+      placeholder: "macOS, Chrome, Node 20, Privy embedded Solana wallet"

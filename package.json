@@ -11,6 +11,7 @@
     "build": "pnpm -r --workspace-concurrency=4 build",
     "typecheck": "pnpm -r --workspace-concurrency=4 typecheck",
     "test": "vitest run",
+    "test:unit": "vitest run tests/unit/core.test.ts",
     "test:watch": "vitest",
     "db:generate": "pnpm --filter @scry/database db:generate",
     "db:migrate": "pnpm --filter @scry/database db:migrate",
