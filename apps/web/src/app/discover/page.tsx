@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Award, ShieldCheck, Target, Users } from 'lucide-react';
 import { SiteNav } from '@/components/SiteNav';
-import { SiteFooter } from '@/components/SiteFooter';
 import { SkeletonCard, SkeletonDossierList } from '@/components/ScrySkeleton';
 import { AssetAvatar } from '@/components/AssetAvatar';
 import { ScryButton } from '@/components/ScryButton';
@@ -187,7 +186,6 @@ export default function DiscoverPage() {
         )}
       </main>
 
-      <SiteFooter />
     </div>
   );
 }

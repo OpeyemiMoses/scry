@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { ArrowDownRight, ArrowRight, ArrowUpRight, Search } from 'lucide-react';
 import { SiteNav } from '@/components/SiteNav';
-import { SiteFooter } from '@/components/SiteFooter';
 import { ScryButton } from '@/components/ScryButton';
 import { ScryCard } from '@/components/ScryCard';
 import { AssetAvatar } from '@/components/AssetAvatar';
@@ -260,7 +259,6 @@ function MarketsContent() {
         )}
       </main>
 
-      <SiteFooter />
     </div>
   );
 }

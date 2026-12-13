@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, ShieldCheck } from 'lucide-react';
 import { SiteNav } from '@/components/SiteNav';
-import { SiteFooter } from '@/components/SiteFooter';
 import { StatePanel } from '@/components/app/StatePanel';
 import { ScryButton } from '@/components/ScryButton';
 import { ScryCard } from '@/components/ScryCard';
@@ -88,7 +87,6 @@ export default function ResearchersPage() {
           </div>
         )}
       </main>
-      <SiteFooter />
     </div>
   );
 }

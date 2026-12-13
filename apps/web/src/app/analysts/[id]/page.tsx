@@ -3,7 +3,6 @@
 import { use, useEffect, useState } from 'react';
 import { Award, CheckCircle2, UserCheck, UserPlus, Users } from 'lucide-react';
 import { SiteNav } from '@/components/SiteNav';
-import { SiteFooter } from '@/components/SiteFooter';
 import { StatePanel } from '@/components/app/StatePanel';
 import { ScryButton } from '@/components/ScryButton';
 import { ScryCard } from '@/components/ScryCard';
@@ -195,7 +194,6 @@ export default function AnalystProfilePage({
           </>
         )}
       </main>
-      <SiteFooter />
     </div>
   );
 }

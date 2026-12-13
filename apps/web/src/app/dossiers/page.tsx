@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Plus, ShieldCheck } from 'lucide-react';
 import { SiteNav } from '@/components/SiteNav';
-import { SiteFooter } from '@/components/SiteFooter';
 import { StatePanel } from '@/components/app/StatePanel';
 import { SkeletonDossierList } from '@/components/ScrySkeleton';
 import { AssetAvatar } from '@/components/AssetAvatar';
@@ -134,7 +133,6 @@ export default function DossiersLibraryPage() {
         )}
       </main>
 
-      <SiteFooter />
     </div>
   );
 }

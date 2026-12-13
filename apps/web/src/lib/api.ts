@@ -123,7 +123,7 @@ export async function loadLandingData(): Promise<LandingData> {
   const targetDossierId =
     dossiers.find((d) => d.publicationState === 'published')?.id ||
     dossiers[0]?.id ||
-    'b9f991ed-1f3f-4b2c-88ea-14371ad55308';
+    '5b1330b5-4495-4250-95ec-e5847efdaf8b';
 
   const featuredDossier = await fetchApiJson<LiveDossierDetail>(`/api/v1/dossiers/${targetDossierId}`);
 

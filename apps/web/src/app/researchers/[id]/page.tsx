@@ -4,7 +4,6 @@ import { use, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Award, FileText, ShieldCheck, Target, UserCheck, UserPlus } from 'lucide-react';
 import { SiteNav } from '@/components/SiteNav';
-import { SiteFooter } from '@/components/SiteFooter';
 import { StatePanel } from '@/components/app/StatePanel';
 import { AssetAvatar } from '@/components/AssetAvatar';
 import { ScryButton } from '@/components/ScryButton';
@@ -241,7 +240,6 @@ export default function ResearcherProfilePage({
           </>
         )}
       </main>
-      <SiteFooter />
     </div>
   );
 }

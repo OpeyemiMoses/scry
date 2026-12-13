@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Award } from 'lucide-react';
 import { SiteNav } from '@/components/SiteNav';
-import { SiteFooter } from '@/components/SiteFooter';
 import { StatePanel } from '@/components/app/StatePanel';
 import { ScryCard } from '@/components/ScryCard';
 import { SkeletonDossierList } from '@/components/ScrySkeleton';
@@ -93,7 +92,6 @@ export default function RankingsPage() {
           </ScryCard>
         )}
       </main>
-      <SiteFooter />
     </div>
   );
 }

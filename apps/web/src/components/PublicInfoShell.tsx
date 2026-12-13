@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { SiteNav } from '@/components/SiteNav';
-import { SiteFooter } from '@/components/SiteFooter';
 
 export function PublicInfoShell({
   eyebrow,
@@ -26,7 +25,6 @@ export function PublicInfoShell({
         </div>
         {children}
       </main>
-      <SiteFooter />
     </div>
   );
 }

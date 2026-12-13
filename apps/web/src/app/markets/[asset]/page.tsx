@@ -4,7 +4,6 @@ import { use, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowDownRight, ArrowRight, ArrowUpRight, Check, FlaskConical, ShieldCheck, Star } from 'lucide-react';
 import { SiteNav } from '@/components/SiteNav';
-import { SiteFooter } from '@/components/SiteFooter';
 import { MarketChart } from '@/components/app/MarketChart';
 import { StatePanel } from '@/components/app/StatePanel';
 import { SkeletonCard, SkeletonChart } from '@/components/ScrySkeleton';
@@ -284,7 +283,6 @@ export default function AssetIntelligencePage({
         )}
       </main>
 
-      <SiteFooter />
     </div>
   );
 }

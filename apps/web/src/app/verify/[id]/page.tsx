@@ -10,7 +10,6 @@ import {
 } from 'lucide-react';
 import { ScryMascot } from '@scry/ui';
 import { SiteNav } from '@/components/SiteNav';
-import { SiteFooter } from '@/components/SiteFooter';
 import { StatePanel } from '@/components/app/StatePanel';
 import { SkeletonCard } from '@/components/ScrySkeleton';
 import { ScryButton } from '@/components/ScryButton';
@@ -242,7 +241,6 @@ export default function VerifyDossierPage({
         )}
       </main>
 
-      <SiteFooter />
     </div>
   );
 }

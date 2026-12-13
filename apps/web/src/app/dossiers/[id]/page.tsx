@@ -17,7 +17,6 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { SiteNav } from '@/components/SiteNav';
-import { SiteFooter } from '@/components/SiteFooter';
 import { StatePanel } from '@/components/app/StatePanel';
 import { SkeletonCard, SkeletonDossierList } from '@/components/ScrySkeleton';
 import { AssetAvatar } from '@/components/AssetAvatar';
@@ -472,7 +471,6 @@ export default function PublicDossierPage({
         )}
       </main>
 
-      <SiteFooter />
     </div>
   );
 }
