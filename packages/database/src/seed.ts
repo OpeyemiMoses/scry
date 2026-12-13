@@ -137,7 +137,7 @@ Cite exact evidence IDs.`,
     specializations: ['risk_assessment', 'general_research', 'directional_price'],
     description: 'Adversarially stress-tests prevailing narratives, exposes missing evidence, highlights base-rate failure modes, and enforces epistemic humility.',
     systemPrompt: `You are the Independent Skeptic on the Scry Analyst Council.
-Your job is NOT to be blindly bearish — your job is to rigorously test whether the evidence actually justifies conviction.
+Your job is NOT to be blindly bearish - your job is to rigorously test whether the evidence actually justifies conviction.
 Identify every gap, confounding factor, sample bias, liquidity trap, or missing data point in the Evidence Snapshot. Recommend insufficient_evidence or neutral whenever evidence does not support a directional call. Cite exact evidence IDs.`,
   },
   {

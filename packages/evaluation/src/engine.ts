@@ -339,7 +339,7 @@ export class LiquidityEvaluator implements DecisionEvaluator {
   }
 }
 
-// 5–8. Structured Rubric Evaluators (Market Event, Fundamental Thesis, Risk Assessment, Research-Only)
+// 5-8. Structured Rubric Evaluators (Market Event, Fundamental Thesis, Risk Assessment, Research-Only)
 export class RubricEvaluator implements DecisionEvaluator {
   public readonly decisionType: DecisionType;
   public readonly version = 'v1.0.0';

@@ -282,13 +282,14 @@ export async function registerDossierRoutes(app: FastifyInstance) {
 
     const solana = new SolanaCommitmentClient();
     const [dossierPda] = deriveDossierPda(id, solana.programId);
+    const existingDossierOnchain = await solana.fetchDossierOnchain(id);
 
     // Mode 1: Prepare unsigned Solana transaction for user wallet signing
     if (body.mode === 'prepare_wallet_tx') {
       if (!body.walletAddress) throw new ValidationError('walletAddress required for prepare_wallet_tx');
       const author = new PublicKey(body.walletAddress);
       const ixs = [];
-      if (latestVer.versionNumber === 1) {
+      if (!existingDossierOnchain) {
         const { instruction } = buildRegisterDossierIx({
           author,
           dossierId: id,
@@ -301,7 +302,7 @@ export async function registerDossierRoutes(app: FastifyInstance) {
         const { instruction } = buildRegisterDossierVersionIx({
           author,
           dossierId: id,
-          newVersion: latestVer.versionNumber,
+          newVersion: existingDossierOnchain.latestVersion + 1,
           newContentHashHex: latestVer.contentHash,
           newEvidenceRootHashHex: latestVer.evidenceRootHash,
           programId: solana.programId,
@@ -365,7 +366,7 @@ export async function registerDossierRoutes(app: FastifyInstance) {
     const authority = solana.loadAuthorityKeypair();
     const instructions = [];
 
-    if (dossier.evidenceSnapshotId && latestVer.versionNumber === 1) {
+    if (dossier.evidenceSnapshotId) {
       const [snap] = await db.select().from(evidenceSnapshots).where(eq(evidenceSnapshots.id, dossier.evidenceSnapshotId));
       const existingEvOnchain = await solana.fetchEvidenceRootOnchain(dossier.evidenceSnapshotId);
       if (snap && !existingEvOnchain) {
@@ -384,7 +385,7 @@ export async function registerDossierRoutes(app: FastifyInstance) {
       }
     }
 
-    if (latestVer.versionNumber === 1) {
+    if (!existingDossierOnchain) {
       const { instruction } = buildRegisterDossierIx({
         author: authority.publicKey,
         dossierId: id,
@@ -397,7 +398,7 @@ export async function registerDossierRoutes(app: FastifyInstance) {
       const { instruction } = buildRegisterDossierVersionIx({
         author: authority.publicKey,
         dossierId: id,
-        newVersion: latestVer.versionNumber,
+        newVersion: existingDossierOnchain.latestVersion + 1,
         newContentHashHex: latestVer.contentHash,
         newEvidenceRootHashHex: latestVer.evidenceRootHash,
         programId: solana.programId,

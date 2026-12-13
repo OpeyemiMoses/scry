@@ -11,5 +11,5 @@ Scry refuses to collapse analyst credibility into a single uncalibrated win rate
 
 ## Anti-Gaming & Statistical Safeguards
 - **Bayesian Shrinkage:** Credibility Score (`0..100`) blends 65% Brier Skill + 35% Calibration Accuracy using shrinkage weight $\frac{n}{n + 5}$ toward a 50 baseline so a 1/1 lucky forecast cannot outrank established analysts.
-- **Qualification Tiers:** `provisional` (<3 resolved), `emerging` (3–9 resolved), `established` (≥10 resolved).
+- **Qualification Tiers:** `provisional` (<3 resolved), `emerging` (3-9 resolved), `established` (≥10 resolved).
 - **Deduplication & Immutability:** Duplicate forecasts on the same asset/type/target/window are blocked (`409`), and published failed forecasts cannot be deleted or silently edited.

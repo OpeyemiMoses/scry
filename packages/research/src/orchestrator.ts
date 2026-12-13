@@ -269,7 +269,7 @@ export class ResearchOrchestrator {
         runId,
         'analysts_working',
         'stage_started',
-        `Dispatching ${selectedAnalysts.length} independent analysts in parallel (blind Stage 1 — zero cross-analyst visibility).`,
+        `Dispatching ${selectedAnalysts.length} independent analysts in parallel (blind Stage 1 - zero cross-analyst visibility).`,
         45,
         { analystRoles: selectedAnalysts.map((a) => a.role) },
         callbacks
@@ -475,7 +475,7 @@ Evaluate:
 2. Unsupported claim counts flagged by the deterministic claim auditor (penalize analysts who cite non-existent evidence).
 3. Genuine analytical disagreements and the strongest opposing case.
 4. Analyst historical calibration where available.
-5. Epistemic humility — you MUST return "insufficient_evidence" whenever evidence does not support a defensible verdict.
+5. Epistemic humility - you MUST return "insufficient_evidence" whenever evidence does not support a defensible verdict.
 
 Return ONLY a single valid JSON object matching:
 {

@@ -2,7 +2,7 @@
   "name": "scry",
   "version": "0.1.0",
   "private": true,
-  "description": "Scry — Verifiable Market Intelligence Network on Solana powered by CoinGecko API",
+  "description": "Scry - Verifiable Market Intelligence Network on Solana powered by CoinGecko API",
   "packageManager": "pnpm@9.15.4",
   "engines": {
     "node": ">=20.0.0"

@@ -1,6 +1,6 @@
 # Scry Product Specification Summary
 
-**Product:** Scry — Verifiable Market Intelligence Network  
+**Product:** Scry - Verifiable Market Intelligence Network  
 **Tagline:** See Beyond the Signal.  
 **Core Promise:** Every decision has evidence. Every forecast has an outcome. Every analyst has a record.
 

@@ -1,4 +1,4 @@
-# SCRY — Verifiable Market Intelligence Network
+# SCRY - Verifiable Market Intelligence Network
 
 > **See Beyond the Signal.**  
 > Every decision has evidence. Every forecast has an outcome. Every analyst has a record.
@@ -17,7 +17,7 @@ CoinGecko is Scry's core market-intelligence and evaluation data layer (`package
 - **Historical & OHLC Analysis:** `/coins/{id}/ohlc`, `/coins/{id}/ohlc/range`, `/coins/{id}/market_chart`, `/coins/{id}/market_chart/range`.
 - **Onchain DEX, Security & Long-Tail Intelligence (GeckoTerminal via CoinGecko API):** `/onchain/networks`, `/onchain/pools/megafilter`, `/onchain/networks/{net}/trending_pools`, `/new_pools`, `/pools/{addr}`, `/tokens/{addr}/info` (GT Score, mint/freeze authorities, honeypot flags, holder distribution), `/tokens/{addr}/pools`, `/tokens/{addr}/ohlcv/{timeframe}`, `/tokens/{addr}/top_holders`, `/tokens/{addr}/holders_chart`, `/tokens/{addr}/trades`.
 - **Wallet Intelligence & RWAs:** `/onchain/wallets/{addr}/balances?networks=solana`, `/onchain/wallets/{addr}/pnl?networks=solana`, `/rwas/list`, `/rwas/markets`, `/rwas/{id}`.
-- **Evidence Provenance & Evaluation:** Every market response is normalized with exact source endpoints and UTC timestamps, serialized into deterministic canonical JSON, hashed with SHA-256, assembled into a Merkle tree, stored offchain (PostgreSQL + S3 object storage), and reused without modification for research reconstruction and outcome evaluation. Missing data is explicitly recorded as unavailable — never fabricated.
+- **Evidence Provenance & Evaluation:** Every market response is normalized with exact source endpoints and UTC timestamps, serialized into deterministic canonical JSON, hashed with SHA-256, assembled into a Merkle tree, stored offchain (PostgreSQL + S3 object storage), and reused without modification for research reconstruction and outcome evaluation. Missing data is explicitly recorded as unavailable - never fabricated.
 
 *Data powered by [CoinGecko](https://www.coingecko.com/en/api). On-chain data provided by [GeckoTerminal](https://www.geckoterminal.com) via CoinGecko API.*
 
@@ -28,15 +28,15 @@ CoinGecko is Scry's core market-intelligence and evaluation data layer (`package
 Solana provides Scry's public accountability and economic infrastructure (`programs/scry` + `packages/solana`):
 
 - **Custom Anchor Program (`programs/scry`):** Deployed on **Solana Devnet** with versioned accounts and deterministic PDAs:
-  - `["researcher", wallet]` — Researcher identity PDA
-  - `["evidence", sha256(snapshot_id)]` — Canonical Evidence Merkle Root commitment
-  - `["dossier", sha256(dossier_id)]` & `["dossier_version", sha256(dossier_id), version_le]` — Immutable append-only dossier publication & version chain
-  - `["forecast", sha256(forecast_id)]` — Pre-committed forecast parameters & resolution timestamp
-  - `["outcome", sha256(forecast_id)]` — Evaluated forecast outcome & evidence hash
-  - `["credential", researcher_wallet, sha256(credential_id)]` — Performance credential PDA
-  - `["dispute", sha256(record_id), challenger_wallet]` — Public dispute & resolution record
-  - `["bounty", sha256(bounty_id)]` + `["bounty_vault", sha256(bounty_id)]` — Native SOL research bounty escrow
-  - `["subscription", subscriber, creator, nonce_le]` — Onchain subscription payment receipt
+  - `["researcher", wallet]` - Researcher identity PDA
+  - `["evidence", sha256(snapshot_id)]` - Canonical Evidence Merkle Root commitment
+  - `["dossier", sha256(dossier_id)]` & `["dossier_version", sha256(dossier_id), version_le]` - Immutable append-only dossier publication & version chain
+  - `["forecast", sha256(forecast_id)]` - Pre-committed forecast parameters & resolution timestamp
+  - `["outcome", sha256(forecast_id)]` - Evaluated forecast outcome & evidence hash
+  - `["credential", researcher_wallet, sha256(credential_id)]` - Performance credential PDA
+  - `["dispute", sha256(record_id), challenger_wallet]` - Public dispute & resolution record
+  - `["bounty", sha256(bounty_id)]` + `["bounty_vault", sha256(bounty_id)]` - Native SOL research bounty escrow
+  - `["subscription", subscriber, creator, nonce_le]` - Onchain subscription payment receipt
 - **Offchain/Onchain Separation:** Large dossiers, model traces, and raw CoinGecko snapshots live offchain in PostgreSQL + S3; compact 32-byte SHA-256 commitments and Merkle roots live on Solana. Anyone can verify a dossier via `GET /api/v1/dossiers/:id/verify` by recomputing hashes offchain and comparing them live against the Solana Devnet PDA.
 - **Wallet Identity & Authorization:** Supports Ed25519 Sign-In With Solana (SIWS) nonce authentication with single-use replay protection. Private keys are never requested or stored.
 

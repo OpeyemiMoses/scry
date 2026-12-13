@@ -1,4 +1,4 @@
-# Scry Relational Data Model (PostgreSQL — 90 Tables, 13 Domains)
+# Scry Relational Data Model (PostgreSQL - 90 Tables, 13 Domains)
 
 Defined via Drizzle ORM in `packages/database/src/schema/` with SQL migration in `packages/database/drizzle/0000_colorful_dark_beast.sql`:
 
