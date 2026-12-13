@@ -131,6 +131,38 @@ export async function registerPlatformRoutes(app: FastifyInstance) {
     return { ok: true, data: { summary: score ?? null, byCategory: breakdown } };
   });
 
+  async function enrichRankingRows(rows: Array<typeof rankings.$inferSelect>) {
+    const enriched = await Promise.all(
+      rows.map(async (r) => {
+        if (r.boardType === 'analysts') {
+          const [a] = await db.select().from(analysts).where(eq(analysts.id, r.subjectId));
+          if (!a) return null;
+          return {
+            ...r,
+            subjectType: 'analyst',
+            researcherId: r.subjectId,
+            displayName: a.name,
+            handle: a.slug,
+            score: r.credibilityScore,
+            resolvedCount: r.sampleSize,
+          };
+        }
+        const [p] = await db.select().from(userProfiles).where(eq(userProfiles.userId, r.subjectId));
+        if (!p) return null;
+        return {
+          ...r,
+          subjectType: 'researcher',
+          researcherId: r.subjectId,
+          displayName: p.displayName,
+          handle: p.handle,
+          score: r.credibilityScore,
+          resolvedCount: r.sampleSize,
+        };
+      })
+    );
+    return enriched.filter((x): x is NonNullable<typeof x> => x !== null);
+  }
+
   app.get('/api/v1/rankings', async (req) => {
     const q = req.query as { boardType?: string; category?: string; period?: string };
     const rows = await db.select().from(rankings).orderBy(asc(rankings.rank)).limit(100);
@@ -140,12 +172,12 @@ export async function registerPlatformRoutes(app: FastifyInstance) {
       if (q.period && r.period !== q.period) return false;
       return true;
     });
-    return { ok: true, data: filtered };
+    return { ok: true, data: await enrichRankingRows(filtered) };
   });
 
   app.get('/api/v1/performance/leaderboard', async () => {
     const rows = await db.select().from(rankings).orderBy(asc(rankings.rank)).limit(50);
-    return { ok: true, data: rows };
+    return { ok: true, data: await enrichRankingRows(rows) };
   });
 
   app.get('/api/v1/performance/categories', async () => {

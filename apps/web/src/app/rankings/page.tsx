@@ -11,11 +11,18 @@ import { clientApiFetch } from '@/lib/client-api';
 
 interface RankingRow {
   id?: string;
+  subjectId?: string;
   researcherId?: string;
+  subjectType?: string;
+  boardType?: string;
   displayName?: string;
-  credibilityScore?: number;
+  handle?: string;
+  credibilityScore?: number | null;
+  score?: number | null;
   brierScore?: number | null;
+  sampleSize?: number;
   resolvedCount?: number;
+  qualificationTier?: string;
   calibrationError?: number | null;
 }
 
@@ -66,26 +73,36 @@ export default function RankingsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#EDF4EF]">
-                  {rows.map((r, i) => (
-                    <tr key={r.id || r.researcherId || i} className="hover:bg-[#F8FCF9]">
-                      <td className="px-5 py-4 font-mono font-semibold text-[#15803D]">#{i + 1}</td>
-                      <td className="px-5 py-4 font-semibold text-[#0D3B22]">
-                        <Link href={`/researchers/${r.researcherId || r.id || ''}`} className="inline-flex items-center gap-2 hover:text-[#16A34A]">
-                          <Award className="h-4 w-4 text-[#16A34A]" />
-                          {r.displayName || r.researcherId || 'Researcher'}
-                        </Link>
-                      </td>
-                      <td className="px-5 py-4 tabular-nums font-semibold text-[#0D3B22]">
-                        {r.credibilityScore != null ? r.credibilityScore.toFixed(1) : 'N/A'}
-                      </td>
-                      <td className="px-5 py-4 tabular-nums font-mono text-[#4A6456]">
-                        {r.brierScore != null ? r.brierScore.toFixed(3) : 'N/A'}
-                      </td>
-                      <td className="px-5 py-4 tabular-nums font-mono text-[#5A7063]">
-                        {r.resolvedCount ?? 0} resolved
-                      </td>
-                    </tr>
-                  ))}
+                  {rows.map((r, i) => {
+                    const targetId = r.subjectId || r.researcherId || r.id || '';
+                    const cred = r.credibilityScore ?? r.score;
+                    const resolved = r.sampleSize ?? r.resolvedCount ?? 0;
+                    const href =
+                      r.subjectType === 'analyst' || r.boardType === 'analysts'
+                        ? `/analysts/${targetId}`
+                        : `/researchers/${targetId}`;
+                    return (
+                      <tr key={r.id || targetId || i} className="hover:bg-[#F8FCF9]">
+                        <td className="px-5 py-4 font-mono font-semibold text-[#15803D]">#{i + 1}</td>
+                        <td className="px-5 py-4 font-semibold text-[#0D3B22]">
+                          <Link href={href} className="inline-flex items-center gap-2 hover:text-[#16A34A]">
+                            <Award className="h-4 w-4 text-[#16A34A]" />
+                            <span>{r.displayName || 'Verified Researcher'}</span>
+                            {r.handle && <span className="font-mono text-[11.5px] font-normal text-[#64786C]">@{r.handle}</span>}
+                          </Link>
+                        </td>
+                        <td className="px-5 py-4 tabular-nums font-semibold text-[#0D3B22]">
+                          {cred != null && Number.isFinite(Number(cred)) ? Number(cred).toFixed(1) : 'N/A'}
+                        </td>
+                        <td className="px-5 py-4 tabular-nums font-mono text-[#4A6456]">
+                          {r.brierScore != null && Number.isFinite(Number(r.brierScore)) ? Number(r.brierScore).toFixed(3) : 'N/A'}
+                        </td>
+                        <td className="px-5 py-4 tabular-nums font-mono text-[#5A7063]">
+                          {resolved} resolved
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
