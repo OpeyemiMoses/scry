@@ -1,6 +1,7 @@
 'use client';
 
 import { ScryMascot } from '@scry/ui';
+import { WriteInText } from '@/components/MotionPrimitives';
 
 export function VerificationOrbit() {
   return (
@@ -39,12 +40,12 @@ export function VerificationOrbit() {
           <circle cx="222" cy="48" r="4" fill="#16A34A" />
         </svg>
 
-        {/* Human-readable verification micro-labels (zero dev jargon) */}
+        {/* Human-readable verification micro-labels with write-in reveal */}
         <div className="scry-float-slow absolute right-4 top-10 rounded-[12px] border border-[#E6EAE7] bg-white/95 px-3 py-1.5 text-[11px] font-semibold text-[#0D3B22] shadow-sm">
-          Evidence Matched
+          <WriteInText text="Evidence Matched" delayMs={250} speedMs={32} />
         </div>
         <div className="scry-float-delay absolute right-3 bottom-14 rounded-[12px] border border-[#E6EAE7] bg-white/95 px-3 py-1.5 text-[11px] font-semibold text-[#15803D] shadow-sm">
-          Timestamp Verified
+          <WriteInText text="Timestamp Verified" delayMs={600} speedMs={32} />
         </div>
 
         {/* Bubbly 3D Mascot perched cleanly on the lower-left arc */}

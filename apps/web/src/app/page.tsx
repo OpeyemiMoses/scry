@@ -17,7 +17,12 @@ import { ScryButton } from '@/components/ScryButton';
 import { ScryCard, ScryCardArt } from '@/components/ScryCard';
 import { AssetAvatar } from '@/components/AssetAvatar';
 import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution';
-import { NavScrollFadeController, RevealOnScroll } from '@/components/MotionPrimitives';
+import {
+  NavScrollFadeController,
+  RevealOnScroll,
+  RiseInText,
+  WriteInText,
+} from '@/components/MotionPrimitives';
 import { HeroSignalVisual } from '@/components/landing/HeroSignalVisual';
 import { InteractiveProvenanceDemo } from '@/components/landing/InteractiveProvenanceDemo';
 import { VerificationOrbit } from '@/components/landing/VerificationOrbit';
@@ -123,13 +128,17 @@ export default async function HomePage() {
         <div data-nav-fade className="scry-container relative z-10 pb-14 pt-10 text-center sm:pt-14 lg:pt-16">
           <div className="mx-auto max-w-[820px]">
             <span className="scry-eyebrow text-[#15803D]">
-              Verifiable Market Intelligence
+              <WriteInText text="Verifiable Market Intelligence" immediate speedMs={24} />
             </span>
 
-            <h1 className="mt-5 text-[clamp(44px,5.8vw,76px)] font-semibold leading-[1.05] tracking-[-0.034em] text-[#0D3B22]">
-              See beyond.
-              <br />
-              <span className="text-[#16A34A]">Verify the signal.</span>
+            <h1 className="mt-5 text-[clamp(44px,5.8vw,76px)] font-semibold leading-[1.06] tracking-[-0.034em] text-[#0D3B22]">
+              <RiseInText
+                immediate
+                baseDelay={80}
+                stagger={130}
+                lines={['See beyond.', 'Verify the signal.']}
+                lineClassNames={['text-[#0D3B22]', 'text-[#16A34A]']}
+              />
             </h1>
 
             <p className="mx-auto mt-5 max-w-[540px] text-[16px] leading-[1.7] text-[#52685B] sm:text-[17.5px]">
@@ -215,10 +224,10 @@ export default async function HomePage() {
             <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-[0.76fr_1.24fr] lg:gap-16">
               <div className="max-w-[440px]">
                 <span className="scry-eyebrow text-[#15803D]">
-                  One Inquiry · Full Transparency
+                  <WriteInText text="One Inquiry · Full Transparency" speedMs={22} />
                 </span>
                 <h2 className="mt-4 text-[clamp(34px,4.4vw,56px)] font-semibold leading-[1.08] tracking-[-0.035em] text-[#0D3B22]">
-                  Know what backs every verdict.
+                  <RiseInText lines={['Know what backs', 'every verdict.']} />
                 </h2>
                 <p className="mt-5 text-[16px] leading-[1.72] text-[#556B5E]">
                   Market opinions are easy to edit after prices move. Scry preserves live evidence, specialist arguments, and the final verdict before publication.
@@ -274,9 +283,7 @@ export default async function HomePage() {
           <RevealOnScroll>
             <div className="max-w-[560px]">
               <h2 className="text-[clamp(32px,4vw,48px)] font-semibold leading-[1.1] tracking-[-0.032em] text-[#0D3B22]">
-                Start with the evidence.
-                <br />
-                Inspect the verdict.
+                <RiseInText lines={['Start with the evidence.', 'Inspect the verdict.']} />
               </h2>
               <p className="mt-5 text-[16px] leading-[1.7] text-[#556B5E]">
                 Scry keeps raw market observations cleanly separated from analyst reasoning so you can audit every fact before trusting a conclusion.
@@ -345,12 +352,10 @@ export default async function HomePage() {
             <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-[0.95fr_1.05fr] lg:gap-16">
               <div className="max-w-[460px]">
                 <span className="scry-eyebrow text-[#15803D]">
-                  Accountable Forecasting
+                  <WriteInText text="Accountable Forecasting" speedMs={24} />
                 </span>
                 <h2 className="mt-4 text-[clamp(32px,4.2vw,50px)] font-semibold leading-[1.09] tracking-[-0.032em] text-[#0D3B22]">
-                  Pair a verdict.
-                  <br />
-                  With a measurable outcome.
+                  <RiseInText lines={['Pair a verdict.', 'With a measurable outcome.']} />
                 </h2>
                 <p className="mt-5 text-[16px] leading-[1.7] text-[#556B5E]">
                   Publish a clear thesis, lock its exact time horizon and success criteria before resolution, and let real market data measure the outcome automatically.
@@ -449,9 +454,7 @@ export default async function HomePage() {
             <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-[0.88fr_1.12fr] lg:gap-16">
               <div>
                 <h2 className="text-[clamp(34px,4.4vw,54px)] font-semibold leading-[1.08] tracking-[-0.032em] text-white">
-                  One question.
-                  <br />
-                  One independent Council.
+                  <RiseInText lines={['One question.', 'One independent Council.']} />
                 </h2>
                 <p className="mt-5 max-w-[44ch] text-[16px] leading-[1.7] text-[#DCF7E3]">
                   Human researchers and specialized AI analysts examine the exact same market snapshot, preserve disagreements transparently, and build verified accuracy records.
@@ -504,10 +507,10 @@ export default async function HomePage() {
             <div className="flex flex-wrap items-end justify-between gap-6">
               <div className="max-w-[580px]">
                 <span className="scry-eyebrow text-[#15803D]">
-                  Live Market Intelligence
+                  <WriteInText text="Live Market Intelligence" speedMs={24} />
                 </span>
                 <h2 className="mt-3 text-[clamp(30px,3.8vw,46px)] font-semibold leading-[1.1] tracking-[-0.03em] text-[#0D3B22]">
-                  Real assets. Real market depth.
+                  <RiseInText lines={['Real assets. Real market depth.']} />
                 </h2>
                 <p className="mt-3.5 text-[15.5px] leading-[1.68] text-[#556B5E]">
                   Live spot pricing, 24h momentum, market capitalization, and onchain pool liquidity refreshed continuously.
@@ -616,20 +619,22 @@ export default async function HomePage() {
       </section>
 
       {/* ============================================================
-          SECTION 8: 2-COLUMN PUBLIC VERIFICATION ORBIT (Neutral Alabaster)
+          SECTION 8: 2-COLUMN PUBLIC VERIFICATION ORBIT (SWAPPED: Orbit Left, Copy Right)
       ============================================================ */}
       <section id="verification" className="scry-section scroll-mt-[84px] overflow-hidden border-y border-[#ECEFEF] bg-[#F8F9F8]">
         <div data-nav-fade className="scry-container">
           <RevealOnScroll>
-            <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:gap-14">
-              <div className="max-w-[460px]">
+            <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14">
+              <div className="order-2 lg:order-1">
+                <VerificationOrbit />
+              </div>
+
+              <div className="order-1 max-w-[460px] lg:order-2 lg:justify-self-end">
                 <span className="scry-eyebrow text-[#15803D]">
-                  Public Verification Layer
+                  <WriteInText text="Public Verification Layer" speedMs={24} />
                 </span>
                 <h2 className="mt-4 text-[clamp(34px,4.4vw,54px)] font-semibold leading-[1.09] tracking-[-0.032em] text-[#0D3B22]">
-                  Your evidence.
-                  <br />
-                  Verifiable anywhere.
+                  <RiseInText lines={['Your evidence.', 'Verifiable anywhere.']} />
                 </h2>
                 <p className="mt-5 text-[16px] leading-[1.72] text-[#556B5E]">
                   Full research dossiers and market snapshots remain fast and readable while compact tamper-proof proofs anchor permanently on Solana.
@@ -650,8 +655,6 @@ export default async function HomePage() {
                   Every published dossier can be checked independently by anyone at any time.
                 </p>
               </div>
-
-              <VerificationOrbit />
             </div>
           </RevealOnScroll>
         </div>
@@ -668,12 +671,10 @@ export default async function HomePage() {
           <RevealOnScroll>
             <div className="max-w-[620px]">
               <span className="scry-eyebrow text-[#69E64C]">
-                From Inquiry to Track Record
+                <WriteInText text="From Inquiry to Track Record" speedMs={24} cursorClassName="bg-[#69E64C]" />
               </span>
               <h2 className="mt-4 text-[clamp(34px,4.4vw,54px)] font-semibold leading-[1.09] tracking-[-0.032em] text-white">
-                Evidence. Debate.
-                <br />
-                And measurable accountability.
+                <RiseInText lines={['Evidence. Debate.', 'And measurable accountability.']} />
               </h2>
               <p className="mt-5 text-[16px] leading-[1.7] text-[#CBE6D4]">
                 Market intelligence, independent specialist review, and transparent historical evaluation now move together as one auditable journey.
@@ -731,10 +732,10 @@ export default async function HomePage() {
             <div className="flex flex-wrap items-end justify-between gap-6">
               <div>
                 <span className="scry-eyebrow text-[#15803D]">
-                  Alive Across Every App State
+                  <WriteInText text="Alive Across Every App State" speedMs={24} />
                 </span>
                 <h2 className="mt-3 text-[clamp(32px,4.2vw,50px)] font-semibold leading-[1.09] tracking-[-0.032em] text-[#0D3B22]">
-                  Built to guide every step.
+                  <RiseInText lines={['Built to guide every step.']} />
                 </h2>
               </div>
               <ScryButton href="/app" variant="primary">
@@ -763,12 +764,10 @@ export default async function HomePage() {
             <div className="flex flex-wrap items-end justify-between gap-8">
               <div className="max-w-[580px]">
                 <span className="scry-eyebrow text-[#D8FCE1]">
-                  Take a Look Around
+                  <WriteInText text="Take a Look Around" speedMs={26} cursorClassName="bg-[#D8FCE1]" />
                 </span>
                 <h2 className="mt-4 text-[clamp(34px,4.5vw,56px)] font-semibold leading-[1.08] tracking-[-0.032em] text-white">
-                  Your next verifiable
-                  <br />
-                  dossier starts here.
+                  <RiseInText lines={['Your next verifiable', 'dossier starts here.']} />
                 </h2>
               </div>
 

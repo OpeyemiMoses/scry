@@ -198,9 +198,9 @@ export function AppShell({
       </header>
 
       <div className="flex min-h-[calc(100vh-68px)]">
-        {/* Clean Pure-White Collapsible Sidebar */}
+        {/* Clean Pure-White Sticky Collapsible Sidebar (stays locked while page scrolls) */}
         <aside
-          className={`hidden shrink-0 flex-col border-r border-[#ECEFEF] bg-white transition-all duration-300 ease-out lg:flex ${
+          className={`hidden shrink-0 flex-col border-r border-[#ECEFEF] bg-white transition-all duration-300 ease-out lg:sticky lg:top-[68px] lg:flex lg:h-[calc(100vh-68px)] lg:self-start ${
             collapsed ? 'w-[74px]' : 'w-[244px]'
           }`}
         >

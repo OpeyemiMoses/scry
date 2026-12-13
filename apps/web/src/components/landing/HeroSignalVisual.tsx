@@ -4,6 +4,7 @@ import { ArrowDownRight, ArrowUpRight, CheckCircle2, ShieldCheck } from 'lucide-
 import { ScryLogo } from '@scry/ui';
 import { AssetAvatar } from '@/components/AssetAvatar';
 import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution';
+import { WriteInText } from '@/components/MotionPrimitives';
 import { formatPct, formatUsd, type LiveDossierDetail, type LiveMarketAsset } from '@/lib/api';
 
 export function HeroSignalVisual({
@@ -110,7 +111,7 @@ export function HeroSignalVisual({
           </div>
 
           <span className="mt-3 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#15803D] lg:mt-2">
-            Independent Synthesis
+            <WriteInText text="Independent Synthesis" immediate delayMs={420} speedMs={28} />
           </span>
         </div>
 

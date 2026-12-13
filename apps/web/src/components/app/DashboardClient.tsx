@@ -28,6 +28,7 @@ import { AssetAvatar } from '@/components/AssetAvatar';
 import { ScryButton } from '@/components/ScryButton';
 import { ScryCard } from '@/components/ScryCard';
 import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution';
+import { RiseInText, WriteInText } from '@/components/MotionPrimitives';
 import { useScryAuth } from '@/components/providers/ScryProviders';
 import { clientApiFetch } from '@/lib/client-api';
 import {
@@ -177,10 +178,10 @@ export function DashboardClient() {
               <div className="max-w-[640px] space-y-2.5">
                 <div className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#15803D]">
                   <span className="h-2 w-2 rounded-full bg-[#4CD63C]" />
-                  <span>Live Market Intelligence</span>
+                  <WriteInText text="Live Market Intelligence" immediate speedMs={24} />
                 </div>
                 <h1 className="text-[26px] font-semibold tracking-[-0.03em] text-[#0D3B22] sm:text-[32px]">
-                  Welcome back, {researcherName}
+                  <RiseInText immediate baseDelay={60} lines={[`Welcome back, ${researcherName}`]} />
                 </h1>
                 <p className="text-[14.5px] leading-relaxed text-[#556B5E]">
                   Inspect live market evidence, launch an independent Analyst Council review, publish verified dossiers, and track forecast outcomes.
