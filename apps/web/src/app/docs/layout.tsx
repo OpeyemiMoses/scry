@@ -7,7 +7,7 @@ export const metadata = buildScryMetadata({
   eyebrow: 'HELP & DOCS',
   description:
     'Learn how Scry turns live market data, independent analyst reviews, and permanent Solana proofs into verifiable research.',
-  badge: 'Plain-English Docs',
+  badge: 'Scry Guide',
   path: '/docs',
 });
 

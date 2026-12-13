@@ -6,7 +6,7 @@ export const metadata = buildScryMetadata({
   ogTitle: 'Privacy Policy',
   eyebrow: 'TRUST & PRIVACY',
   description:
-    'Plain-English explanation of what stays private in your workspace, what becomes public when you publish, and how your wallet stays yours.',
+    'What stays private in your workspace, what becomes public when you publish, and how your wallet stays yours.',
   badge: 'Privacy Policy',
   path: '/privacy',
 });

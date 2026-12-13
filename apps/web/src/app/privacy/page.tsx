@@ -8,7 +8,7 @@ import {
 } from '@/components/DocsShell';
 
 const TOC: DocsTocItem[] = [
-  { id: 'summary', label: 'Privacy in plain English' },
+  { id: 'summary', label: 'How Scry protects your privacy' },
   { id: 'what-we-collect', label: 'What information we keep' },
   { id: 'public-vs-private', label: 'What is public vs. private' },
   { id: 'wallet-security', label: 'Your wallet & private keys' },
@@ -22,11 +22,11 @@ export default function PrivacyPage() {
     <DocsShell
       sectionLabel="Privacy Policy"
       title="Privacy Policy"
-      summary="We wrote this policy in plain English so you know exactly what information Scry stores, what stays strictly private, and what becomes public when you choose to publish research."
+      summary="A clear overview of what information Scry stores, what stays strictly private in your workspace, and what becomes public when you choose to publish research."
       readTime="4 min read"
       toc={TOC}
     >
-      <DocsSection id="summary" title="Privacy in plain English">
+      <DocsSection id="summary" title="How Scry protects your privacy">
         <p>
           Scry is built around a simple rule: your private workspace belongs to you, and nothing is shared publicly unless you explicitly decide to publish it. We do not sell your personal information, and we never ask for your wallet’s private recovery key.
         </p>

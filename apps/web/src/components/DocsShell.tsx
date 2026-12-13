@@ -40,7 +40,7 @@ export const DOCS_PAGES: DocsNavPage[] = [
     href: '/docs',
     title: 'Docs',
     shortTitle: 'Docs',
-    description: 'How Scry works from start to finish in plain English.',
+    description: 'How Scry works from start to finish.',
     group: 'Start Here',
     icon: BookOpen,
   },
@@ -431,7 +431,7 @@ export function DocsShell({
 }
 
 /* ============================================================
-   Reusable Editorial Building Blocks for Plain-English Pages
+   Reusable Editorial Building Blocks for Help & Docs Pages
    ============================================================ */
 
 export function DocsSection({
