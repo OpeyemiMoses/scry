@@ -6,7 +6,7 @@ COPY package.json pnpm-workspace.yaml pnpm-lock.yaml tsconfig.base.json ./
 COPY packages ./packages
 COPY apps/api ./apps/api
 
-RUN pnpm install --frozen-lockfile --filter @scry/api...
+RUN pnpm install --frozen-lockfile --filter scry --filter @scry/api...
 ENV NODE_ENV=production
 EXPOSE 4000
 CMD ["pnpm", "--filter", "@scry/api", "start"]

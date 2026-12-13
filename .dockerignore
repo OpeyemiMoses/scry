@@ -1,0 +1,16 @@
+node_modules
+.pnpm-store
+.git
+.next
+dist
+build
+target
+.anchor
+test-ledger
+keypairs
+.env
+.env.*
+*.log
+*.tsbuildinfo
+.DS_Store
+docs/screenshots

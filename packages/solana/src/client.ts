@@ -467,6 +467,11 @@ export class SolanaCommitmentClient {
 
   public loadAuthorityKeypair(): Keypair {
     loadEnv();
+    const rawJson = optionalEnv('SOLANA_AUTHORITY_KEYPAIR_JSON', '');
+    if (rawJson.trim()) {
+      const parsed = JSON.parse(rawJson) as number[];
+      return Keypair.fromSecretKey(Uint8Array.from(parsed));
+    }
     const keyPath = optionalEnv('SOLANA_AUTHORITY_KEYPAIR_PATH', './keypairs/devnet-authority.json');
     let resolved = keyPath;
     if (!fs.existsSync(resolved)) {
