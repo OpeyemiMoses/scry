@@ -6,6 +6,7 @@ import { Award, FileText, ShieldCheck, Target, UserCheck, UserPlus } from 'lucid
 import { SiteNav } from '@/components/SiteNav';
 import { StatePanel } from '@/components/app/StatePanel';
 import { AssetAvatar } from '@/components/AssetAvatar';
+import { DossierEngagementStats } from '@/components/DossierEngagementStats';
 import { ScryButton } from '@/components/ScryButton';
 import { ScryCard } from '@/components/ScryCard';
 import { SkeletonCard } from '@/components/ScrySkeleton';
@@ -194,8 +195,14 @@ export default function ResearcherProfilePage({
                           >
                             {d.title}
                           </Link>
-                          <div className="text-[11.5px] capitalize text-[#64786C]">
-                            {d.verdict.replace(/_/g, ' ')} · {Math.round(d.confidence * 100)}%
+                          <div className="mt-0.5 flex flex-wrap items-center gap-3 text-[11.5px] capitalize text-[#64786C]">
+                            <span>
+                              {d.verdict.replace(/_/g, ' ')} · {Math.round(d.confidence * 100)}%
+                            </span>
+                            <DossierEngagementStats
+                              reactionCount={d.reactionCount}
+                              bookmarkCount={d.bookmarkCount}
+                            />
                           </div>
                         </div>
                       </div>

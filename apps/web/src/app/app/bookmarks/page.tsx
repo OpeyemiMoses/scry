@@ -6,6 +6,7 @@ import { ArrowRight, Bookmark, Trash2 } from 'lucide-react';
 import { AppShell } from '@/components/app/AppShell';
 import { StatePanel } from '@/components/app/StatePanel';
 import { AssetAvatar } from '@/components/AssetAvatar';
+import { DossierEngagementStats } from '@/components/DossierEngagementStats';
 import { ScryButton } from '@/components/ScryButton';
 import { ScryCard } from '@/components/ScryCard';
 import { SkeletonDossierList } from '@/components/ScrySkeleton';
@@ -23,6 +24,8 @@ interface EnrichedBookmark {
   confidence?: number | null;
   category?: string | null;
   assets?: Array<{ coingeckoId?: string; symbol?: string; name?: string }>;
+  reactionCount?: number;
+  bookmarkCount?: number;
   href?: string;
   createdAt?: string;
 }
@@ -114,6 +117,12 @@ export default function AppBookmarksPage() {
                         {b.verdict.replace(/_/g, ' ')}
                         {b.confidence != null ? ` · ${Math.round(b.confidence * 100)}%` : ''}
                       </span>
+                    )}
+                    {b.targetType === 'dossier' && (
+                      <DossierEngagementStats
+                        reactionCount={b.reactionCount}
+                        bookmarkCount={b.bookmarkCount}
+                      />
                     )}
                   </div>
                   <Link

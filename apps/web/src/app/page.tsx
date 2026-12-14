@@ -16,6 +16,7 @@ import { SiteFooter } from '@/components/SiteFooter';
 import { ScryButton } from '@/components/ScryButton';
 import { ScryCard, ScryCardArt } from '@/components/ScryCard';
 import { AssetAvatar } from '@/components/AssetAvatar';
+import { DossierEngagementStats } from '@/components/DossierEngagementStats';
 import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution';
 import {
   RevealOnScroll,
@@ -423,7 +424,15 @@ export default async function HomePage() {
                 </div>
 
                 <div className="mt-5 flex flex-wrap items-center justify-between gap-3 pt-1">
-                  <CoinGeckoAttribution />
+                  <div className="flex flex-wrap items-center gap-4">
+                    <CoinGeckoAttribution />
+                    {featured && (
+                      <DossierEngagementStats
+                        reactionCount={featured.reactionCount}
+                        bookmarkCount={featured.bookmarkCount}
+                      />
+                    )}
+                  </div>
                   <ScryButton
                     href={featured ? `/dossiers/${featured.id}` : '/dossiers'}
                     variant="secondary"

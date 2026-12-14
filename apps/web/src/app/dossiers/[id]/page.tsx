@@ -63,6 +63,7 @@ export default function PublicDossierPage({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [bookmarked, setBookmarked] = useState(false);
+  const [bookmarkCount, setBookmarkCount] = useState(0);
   const [endorsed, setEndorsed] = useState(false);
   const [endorseCount, setEndorseCount] = useState(0);
   const [followingAuthor, setFollowingAuthor] = useState(false);
@@ -73,6 +74,7 @@ export default function PublicDossierPage({
     if (res.ok && res.data) {
       setDossier(res.data);
       setBookmarked(Boolean(res.data.viewerState?.bookmarked));
+      setBookmarkCount(res.data.bookmarkCount ?? 0);
       setEndorsed(Boolean(res.data.viewerState?.endorsed));
       setEndorseCount(res.data.reactionCount ?? 0);
       setFollowingAuthor(Boolean(res.data.viewerState?.followingAuthor));
@@ -92,14 +94,30 @@ export default function PublicDossierPage({
       return;
     }
     if (bookmarked) {
-      const res = await clientApiFetch(`/api/v1/bookmarks/${id}`, { method: 'DELETE' });
-      if (res.ok) setBookmarked(false);
+      const res = await clientApiFetch<{ bookmarked: boolean; bookmarkCount?: number }>(
+        `/api/v1/bookmarks/${id}`,
+        { method: 'DELETE' }
+      );
+      if (res.ok) {
+        setBookmarked(false);
+        setBookmarkCount((c) =>
+          typeof res.data?.bookmarkCount === 'number' ? res.data.bookmarkCount : Math.max(0, c - 1)
+        );
+      }
     } else {
-      const res = await clientApiFetch('/api/v1/bookmarks', {
-        method: 'POST',
-        body: JSON.stringify({ targetType: 'dossier', targetId: id }),
-      });
-      if (res.ok) setBookmarked(true);
+      const res = await clientApiFetch<{ bookmarked: boolean; bookmarkCount?: number }>(
+        '/api/v1/bookmarks',
+        {
+          method: 'POST',
+          body: JSON.stringify({ targetType: 'dossier', targetId: id }),
+        }
+      );
+      if (res.ok) {
+        setBookmarked(true);
+        setBookmarkCount((c) =>
+          typeof res.data?.bookmarkCount === 'number' ? res.data.bookmarkCount : c + 1
+        );
+      }
     }
   };
 
@@ -108,13 +126,17 @@ export default function PublicDossierPage({
       openAuthModal('wallet');
       return;
     }
-    const res = await clientApiFetch<{ reacted: boolean }>('/api/v1/reactions', {
+    const res = await clientApiFetch<{ reacted: boolean; reactionCount?: number }>('/api/v1/reactions', {
       method: 'POST',
       body: JSON.stringify({ targetType: 'dossier', targetId: id, reactionType: 'endorse' }),
     });
     if (res.ok && res.data) {
       setEndorsed(res.data.reacted);
-      setEndorseCount((c) => Math.max(0, c + (res.data!.reacted ? 1 : -1)));
+      setEndorseCount((c) =>
+        typeof res.data?.reactionCount === 'number'
+          ? res.data.reactionCount
+          : Math.max(0, c + (res.data!.reacted ? 1 : -1))
+      );
     }
   };
 
@@ -212,8 +234,8 @@ export default function PublicDossierPage({
                     }`}
                   >
                     <ThumbsUp className="h-3.5 w-3.5" />
-                    <span>{endorsed ? 'Endorsed' : 'Endorse'}</span>
-                    <span className="font-mono text-[11px]">{endorseCount}</span>
+                    <span>{endorsed ? 'Liked' : 'Like'}</span>
+                    <span className="font-mono text-[11px] tabular-nums">{endorseCount}</span>
                   </button>
                   <button
                     type="button"
@@ -226,6 +248,7 @@ export default function PublicDossierPage({
                   >
                     <Bookmark className="h-3.5 w-3.5" />
                     <span>{bookmarked ? 'Saved' : 'Bookmark'}</span>
+                    <span className="font-mono text-[11px] tabular-nums">{bookmarkCount}</span>
                   </button>
                   <button
                     type="button"

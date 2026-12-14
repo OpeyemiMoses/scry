@@ -8,6 +8,7 @@ import { MarketChart } from '@/components/app/MarketChart';
 import { StatePanel } from '@/components/app/StatePanel';
 import { SkeletonCard, SkeletonChart } from '@/components/ScrySkeleton';
 import { AssetAvatar } from '@/components/AssetAvatar';
+import { DossierEngagementStats } from '@/components/DossierEngagementStats';
 import { ScryButton } from '@/components/ScryButton';
 import { ScryCard } from '@/components/ScryCard';
 import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution';
@@ -259,8 +260,14 @@ export default function AssetIntelligencePage({
                         >
                           {d.title}
                         </Link>
-                        <div className="text-[12px] capitalize text-[#556B5E]">
-                          Verdict: {d.verdict.replace(/_/g, ' ')} · Confidence {Math.round(d.confidence * 100)}%
+                        <div className="flex flex-wrap items-center gap-3 text-[12px] capitalize text-[#556B5E]">
+                          <span>
+                            Verdict: {d.verdict.replace(/_/g, ' ')} · Confidence {Math.round(d.confidence * 100)}%
+                          </span>
+                          <DossierEngagementStats
+                            reactionCount={d.reactionCount}
+                            bookmarkCount={d.bookmarkCount}
+                          />
                         </div>
                       </div>
                       <Link

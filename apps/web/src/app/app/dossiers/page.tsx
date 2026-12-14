@@ -9,6 +9,7 @@ import { ScryButton } from '@/components/ScryButton';
 import { ScryCard } from '@/components/ScryCard';
 import { SkeletonDossierList } from '@/components/ScrySkeleton';
 import { AssetAvatar } from '@/components/AssetAvatar';
+import { DossierEngagementStats } from '@/components/DossierEngagementStats';
 import { PrivyMark } from '@/components/PrivyLogo';
 import { useScryAuth } from '@/components/providers/ScryProviders';
 import { clientApiFetch } from '@/lib/client-api';
@@ -95,7 +96,11 @@ export default function AppDossiersPage() {
                   </Link>
                 </div>
               </div>
-              <div className="flex items-center gap-4">
+              <div className="flex flex-wrap items-center gap-4">
+                <DossierEngagementStats
+                  reactionCount={d.reactionCount}
+                  bookmarkCount={d.bookmarkCount}
+                />
                 {d.publicationState !== 'published' ? (
                   <ScryButton href={`/verify/${d.id}`} variant="primary" size="sm" className="rounded-[12px]">
                     <ShieldCheck className="h-4 w-4" />

@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { ValidationError } from '@scry/shared';
 import { CoinGeckoService } from '@scry/market-data';
 import { getDb, desc, eq, dossiers } from '@scry/database';
+import { attachDossierEngagementCounts } from '../lib/dossier-counts.js';
 
 export async function registerMarketRoutes(app: FastifyInstance, cg: CoinGeckoService) {
   const db = getDb();
@@ -70,7 +71,7 @@ export async function registerMarketRoutes(app: FastifyInstance, cg: CoinGeckoSe
           String(a.contractAddress || '').toLowerCase() === id.toLowerCase()
       )
     );
-    return { ok: true, data: matching };
+    return { ok: true, data: await attachDossierEngagementCounts(matching) };
   });
 
   app.get('/api/v1/markets/pools', async (req) => {

@@ -49,6 +49,7 @@ import {
   getExplorerTxUrl,
 } from '@scry/solana';
 import { requireAuth, requireScope, optionalAuth, assertOrgMember } from '../middleware/auth.js';
+import { attachDossierEngagementCounts } from '../lib/dossier-counts.js';
 
 export async function registerDossierRoutes(app: FastifyInstance) {
   const db = getDb();
@@ -127,7 +128,7 @@ export async function registerDossierRoutes(app: FastifyInstance) {
         .where(and(...conditions))
         .orderBy(desc(dossiers.createdAt))
         .limit(Math.min(Number(q.limit || 50), 100));
-      return { ok: true, data: mine };
+      return { ok: true, data: await attachDossierEngagementCounts(mine) };
     }
 
     const visibilityCond = req.auth?.userId
@@ -144,7 +145,7 @@ export async function registerDossierRoutes(app: FastifyInstance) {
       .orderBy(desc(dossiers.createdAt))
       .limit(Math.min(Number(q.limit || 50), 100));
 
-    return { ok: true, data: visible };
+    return { ok: true, data: await attachDossierEngagementCounts(visible) };
   });
 
   app.get('/api/v1/dossiers/:id', { preHandler: optionalAuth }, async (req) => {

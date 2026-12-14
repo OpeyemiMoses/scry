@@ -43,6 +43,8 @@ export interface LiveDossierSummary {
   }>;
   createdAt: string;
   publishedAt?: string | null;
+  reactionCount?: number;
+  bookmarkCount?: number;
 }
 
 export interface LiveDossierDetail extends LiveDossierSummary {

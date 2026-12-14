@@ -24,6 +24,7 @@ import { MarketChart } from '@/components/app/MarketChart';
 import { StatePanel } from '@/components/app/StatePanel';
 import { SkeletonDashboard } from '@/components/ScrySkeleton';
 import { AssetAvatar } from '@/components/AssetAvatar';
+import { DossierEngagementStats } from '@/components/DossierEngagementStats';
 import { AssetSearchPicker, type SelectedAsset } from '@/components/AssetSearchPicker';
 import { ScryButton } from '@/components/ScryButton';
 import { ScryCard } from '@/components/ScryCard';
@@ -417,6 +418,10 @@ export function DashboardClient() {
                               <span className="text-[11px] capitalize text-[#64786C]">
                                 {d.publicationState}
                               </span>
+                              <DossierEngagementStats
+                                reactionCount={d.reactionCount}
+                                bookmarkCount={d.bookmarkCount}
+                              />
                             </div>
                             <Link
                               href={`/dossiers/${d.id}`}

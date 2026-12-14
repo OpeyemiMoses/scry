@@ -6,6 +6,7 @@ import { ArrowRight, FileText, ShieldCheck, UserCheck, UserMinus, Users } from '
 import { AppShell } from '@/components/app/AppShell';
 import { StatePanel } from '@/components/app/StatePanel';
 import { AssetAvatar } from '@/components/AssetAvatar';
+import { DossierEngagementStats } from '@/components/DossierEngagementStats';
 import { ScryButton } from '@/components/ScryButton';
 import { ScryCard } from '@/components/ScryCard';
 import { SkeletonDossierList } from '@/components/ScrySkeleton';
@@ -225,8 +226,14 @@ export default function AppFollowingPage() {
                         className="mt-0.5"
                       />
                       <div className="min-w-0 space-y-1">
-                        <div className="text-[11px] font-semibold capitalize text-[#15803D]">
-                          {d.verdict.replace(/_/g, ' ')} · {Math.round(d.confidence * 100)}%
+                        <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold capitalize text-[#15803D]">
+                          <span>
+                            {d.verdict.replace(/_/g, ' ')} · {Math.round(d.confidence * 100)}%
+                          </span>
+                          <DossierEngagementStats
+                            reactionCount={d.reactionCount}
+                            bookmarkCount={d.bookmarkCount}
+                          />
                         </div>
                         <Link
                           href={`/dossiers/${d.id}`}

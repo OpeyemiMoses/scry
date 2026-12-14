@@ -6,6 +6,7 @@ import { ArrowRight, Award, ShieldCheck, Target, Users } from 'lucide-react';
 import { SiteNav } from '@/components/SiteNav';
 import { SkeletonCard, SkeletonDossierList } from '@/components/ScrySkeleton';
 import { AssetAvatar } from '@/components/AssetAvatar';
+import { DossierEngagementStats } from '@/components/DossierEngagementStats';
 import { ScryButton } from '@/components/ScryButton';
 import { ScryCard } from '@/components/ScryCard';
 import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution';
@@ -105,14 +106,20 @@ export default function DiscoverPage() {
                         {d.executiveSummary}
                       </p>
                     </div>
-                    <div className="mt-4 flex items-center justify-between border-t border-[#F0F2F1] pt-3">
-                      <Link
-                        href={`/verify/${d.id}`}
-                        className="scry-underline-draw inline-flex items-center gap-1 text-[12px] font-semibold text-[#15803D]"
-                      >
-                        <ShieldCheck className="h-3.5 w-3.5" />
-                        <span>Verify Record</span>
-                      </Link>
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#F0F2F1] pt-3">
+                      <div className="flex items-center gap-4">
+                        <Link
+                          href={`/verify/${d.id}`}
+                          className="scry-underline-draw inline-flex items-center gap-1 text-[12px] font-semibold text-[#15803D]"
+                        >
+                          <ShieldCheck className="h-3.5 w-3.5" />
+                          <span>Verify Record</span>
+                        </Link>
+                        <DossierEngagementStats
+                          reactionCount={d.reactionCount}
+                          bookmarkCount={d.bookmarkCount}
+                        />
+                      </div>
                       <ScryButton href={`/dossiers/${d.id}`} variant="secondary" size="sm">
                         <span>Inspect</span>
                         <ArrowRight className="h-3.5 w-3.5" />

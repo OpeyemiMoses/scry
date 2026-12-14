@@ -54,6 +54,11 @@ import {
 } from '@scry/database';
 import { SolanaCommitmentClient, buildCreateBountyIx, getExplorerAddressUrl } from '@scry/solana';
 import { requireAuth, requireAdmin, optionalAuth } from '../middleware/auth.js';
+import {
+  attachDossierEngagementCounts,
+  countBookmarksForTarget,
+  countReactionsForTarget,
+} from '../lib/dossier-counts.js';
 
 export async function registerPlatformRoutes(app: FastifyInstance) {
   const db = getDb();
@@ -69,7 +74,7 @@ export async function registerPlatformRoutes(app: FastifyInstance) {
     return {
       ok: true,
       data: {
-        featuredDossiers: recentDossiers,
+        featuredDossiers: await attachDossierEngagementCounts(recentDossiers),
         recentForecasts,
         topRankings,
         analysts: publicAnalysts,
@@ -115,7 +120,7 @@ export async function registerPlatformRoutes(app: FastifyInstance) {
       data: {
         profile,
         reputation: rep ?? null,
-        dossiers: pubDossiers,
+        dossiers: await attachDossierEngagementCounts(pubDossiers),
         forecasts: pubForecasts,
         followerCount: followerRows.length,
         isFollowing,
@@ -246,7 +251,11 @@ export async function registerPlatformRoutes(app: FastifyInstance) {
     const enriched = await Promise.all(
       rows.map(async (b) => {
         if (b.targetType === 'dossier') {
-          const [d] = await db.select().from(dossiers).where(eq(dossiers.id, b.targetId));
+          const [[d], reactionCount, bookmarkCount] = await Promise.all([
+            db.select().from(dossiers).where(eq(dossiers.id, b.targetId)),
+            countReactionsForTarget('dossier', b.targetId),
+            countBookmarksForTarget('dossier', b.targetId),
+          ]);
           return {
             ...b,
             title: d?.title ?? 'Saved Dossier',
@@ -255,6 +264,8 @@ export async function registerPlatformRoutes(app: FastifyInstance) {
             confidence: d?.confidence ?? null,
             category: d?.category ?? null,
             assets: d?.assets ?? [],
+            reactionCount,
+            bookmarkCount,
             href: `/dossiers/${b.targetId}`,
           };
         }
@@ -300,13 +311,15 @@ export async function registerPlatformRoutes(app: FastifyInstance) {
         )
       );
     if (existing.length > 0) {
-      return reply.status(200).send({ ok: true, data: { ...existing[0], bookmarked: true } });
+      const bookmarkCount = await countBookmarksForTarget(body.targetType, body.targetId);
+      return reply.status(200).send({ ok: true, data: { ...existing[0], bookmarked: true, bookmarkCount } });
     }
     const [created] = await db
       .insert(bookmarks)
       .values({ userId: req.auth!.userId, targetType: body.targetType, targetId: body.targetId, note: body.note ?? null })
       .returning();
-    return reply.status(201).send({ ok: true, data: { ...created, bookmarked: true } });
+    const bookmarkCount = await countBookmarksForTarget(body.targetType, body.targetId);
+    return reply.status(201).send({ ok: true, data: { ...created, bookmarked: true, bookmarkCount } });
   });
 
   app.delete('/api/v1/bookmarks/:id', { preHandler: requireAuth }, async (req) => {
@@ -318,8 +331,10 @@ export async function registerPlatformRoutes(app: FastifyInstance) {
         .from(bookmarks)
         .where(and(eq(bookmarks.id, id), eq(bookmarks.userId, req.auth!.userId)));
       if (byId.length > 0) {
-        await db.delete(bookmarks).where(eq(bookmarks.id, byId[0]!.id));
-        return { ok: true, data: { bookmarked: false, deleted: true } };
+        const target = byId[0]!;
+        await db.delete(bookmarks).where(eq(bookmarks.id, target.id));
+        const bookmarkCount = await countBookmarksForTarget(target.targetType, target.targetId);
+        return { ok: true, data: { bookmarked: false, deleted: true, bookmarkCount } };
       }
     }
     const byTarget = await db
@@ -327,8 +342,10 @@ export async function registerPlatformRoutes(app: FastifyInstance) {
       .from(bookmarks)
       .where(and(eq(bookmarks.targetId, id), eq(bookmarks.userId, req.auth!.userId)));
     if (byTarget.length > 0) {
-      await db.delete(bookmarks).where(eq(bookmarks.id, byTarget[0]!.id));
-      return { ok: true, data: { bookmarked: false, deleted: true } };
+      const target = byTarget[0]!;
+      await db.delete(bookmarks).where(eq(bookmarks.id, target.id));
+      const bookmarkCount = await countBookmarksForTarget(target.targetType, target.targetId);
+      return { ok: true, data: { bookmarked: false, deleted: true, bookmarkCount } };
     }
     return { ok: true, data: { bookmarked: false, deleted: false } };
   });
@@ -400,7 +417,7 @@ export async function registerPlatformRoutes(app: FastifyInstance) {
         researchers: followedResearchers,
         analysts: followedAnalysts,
         assets: followedAssets,
-        feed: feedDossiers,
+        feed: await attachDossierEngagementCounts(feedDossiers),
       },
     };
   });
@@ -438,12 +455,14 @@ export async function registerPlatformRoutes(app: FastifyInstance) {
       );
     if (existing.length > 0) {
       await db.delete(reactions).where(eq(reactions.id, existing[0]!.id));
-      return { ok: true, data: { reacted: false } };
+      const reactionCount = await countReactionsForTarget(body.targetType, body.targetId);
+      return { ok: true, data: { reacted: false, reactionCount } };
     }
     await db
       .insert(reactions)
       .values({ userId: req.auth!.userId, targetType: body.targetType, targetId: body.targetId, reactionType: body.reactionType });
-    return { ok: true, data: { reacted: true } };
+    const reactionCount = await countReactionsForTarget(body.targetType, body.targetId);
+    return { ok: true, data: { reacted: true, reactionCount } };
   });
 
   // ==================== NOTIFICATIONS & ALERTS ====================
