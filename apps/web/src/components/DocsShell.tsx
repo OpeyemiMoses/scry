@@ -132,7 +132,7 @@ export function DocsShell({
 
   return (
     <div className="min-h-screen bg-white text-[#122119]">
-      <NavScrollFadeController topZero={56} fadeEnd={112} selector="[data-docs-nav-fade]" />
+      <NavScrollFadeController topZero={68} fadeEnd={114} selector="[data-docs-nav-fade]" />
       {/* Sticky Crisp Docs Header */}
       <header className="sticky top-0 z-40 border-b border-[#ECEFEF] bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex h-[68px] w-full max-w-[1380px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">

@@ -85,7 +85,7 @@ export function SiteNav({ landingAnchors = false }: SiteNavProps) {
 
   return (
     <>
-      <NavScrollFadeController topZero={24} fadeEnd={96} />
+      <NavScrollFadeController topZero={64} fadeEnd={118} />
       <header className="fixed inset-x-0 top-0 z-50 bg-transparent transition-colors duration-300">
         <div className="scry-container flex h-[82px] items-center justify-between gap-6">
           <Link href="/" className="inline-flex items-center focus-visible:outline-none">

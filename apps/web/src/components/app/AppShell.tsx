@@ -277,7 +277,7 @@ export function AppShell({
 
   return (
     <div className="min-h-screen bg-[#FAFAFA] text-[#122119]">
-      <NavScrollFadeController topZero={56} fadeEnd={112} selector="[data-app-nav-fade]" />
+      <NavScrollFadeController topZero={68} fadeEnd={114} selector="[data-app-nav-fade]" />
       {/* Clean Pure-White Top Application Bar (No dark mode switch here; theme lives in Settings) */}
       <header className="sticky top-0 z-30 border-b border-[#ECEFEF] bg-white/95 backdrop-blur-md">
         <div className="flex h-[68px] items-center justify-between gap-4 px-4 sm:px-6">
