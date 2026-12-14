@@ -310,17 +310,6 @@ html.dark .scry-skeleton {
   }
 }
 
-@keyframes scryPulseRing {
-  0%, 100% {
-    opacity: 0.45;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.88;
-    transform: scale(1.025);
-  }
-}
-
 .scry-float-slow {
   animation: scryFloatGentle 5.5s ease-in-out infinite;
 }
@@ -334,16 +323,10 @@ html.dark .scry-skeleton {
   animation: scryFlowDash 1.9s linear infinite;
 }
 
-.scry-orbit-pulse {
-  animation: scryPulseRing 5s ease-in-out infinite;
-  transform-origin: center;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .scry-float-slow,
   .scry-float-delay,
   .scry-flow-line,
-  .scry-orbit-pulse,
   .scry-skeleton {
     animation: none;
   }

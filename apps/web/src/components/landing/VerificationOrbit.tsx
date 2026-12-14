@@ -26,7 +26,7 @@ export function VerificationOrbit() {
           </defs>
           <circle cx="180" cy="180" r="164" fill="url(#scryOrbitBg)" />
           <circle cx="180" cy="180" r="136" stroke={isDark ? '#254433' : '#DCE8DF'} strokeWidth="1.2" strokeDasharray="5 6" />
-          <circle cx="180" cy="180" r="96" stroke={isDark ? '#2E6947' : '#B6DFC2'} strokeWidth="1.4" className="scry-orbit-pulse" />
+          <circle cx="180" cy="180" r="96" stroke={isDark ? '#2E6947' : '#B6DFC2'} strokeWidth="1.4" />
           <circle cx="180" cy="180" r="54" stroke="#4CD63C" strokeWidth="1.6" strokeOpacity="0.65" />
 
           <ellipse cx="180" cy="180" rx="68" ry="136" stroke={isDark ? '#213B2C' : '#E2ECE5'} strokeWidth="1.1" />
@@ -35,8 +35,7 @@ export function VerificationOrbit() {
           <polygon points="180,156 204,180 180,204 156,180" fill="#0D3B22" />
           <polygon points="180,166 194,180 180,194 166,180" fill="#4CD63C" />
 
-          <circle cx="276" cy="112" r="6" fill="#16A34A" />
-          <circle cx="276" cy="112" r="12" fill="#4CD63C" fillOpacity="0.22" />
+          <circle cx="276" cy="112" r="5" fill="#16A34A" />
           <circle cx="94" cy="96" r="5" fill="#0D3B22" />
           <circle cx="282" cy="244" r="5.5" fill="#4CD63C" />
           <circle cx="222" cy="48" r="4" fill="#16A34A" />

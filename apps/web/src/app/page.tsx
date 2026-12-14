@@ -18,7 +18,6 @@ import { ScryCard, ScryCardArt } from '@/components/ScryCard';
 import { AssetAvatar } from '@/components/AssetAvatar';
 import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution';
 import {
-  NavScrollFadeController,
   RevealOnScroll,
   RiseInText,
   WriteInText,
@@ -113,7 +112,6 @@ export default async function HomePage() {
 
   return (
     <div className="min-h-screen bg-white text-[#122119]">
-      <NavScrollFadeController />
       <SiteNav landingAnchors />
 
       {/* ============================================================

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { ScryLogo } from '@scry/ui';
 import { ScryButton } from '@/components/ScryButton';
+import { NavScrollFadeController } from '@/components/MotionPrimitives';
 import { CoinGeckoAttribution } from '@/components/CoinGeckoAttribution';
 import { ThemeToggleButton, useScryTheme } from '@/components/providers/ThemeProvider';
 
@@ -131,6 +132,7 @@ export function DocsShell({
 
   return (
     <div className="min-h-screen bg-white text-[#122119]">
+      <NavScrollFadeController topZero={56} fadeEnd={112} selector="[data-docs-nav-fade]" />
       {/* Sticky Crisp Docs Header */}
       <header className="sticky top-0 z-40 border-b border-[#ECEFEF] bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex h-[68px] w-full max-w-[1380px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
@@ -305,7 +307,7 @@ export function DocsShell({
         </aside>
 
         {/* Center Article Canvas */}
-        <main className="min-w-0 flex-1 py-9 sm:py-12 lg:px-4">
+        <main data-docs-nav-fade className="min-w-0 flex-1 py-9 sm:py-12 lg:px-4">
           <article className="mx-auto max-w-[740px]">
             {/* Breadcrumb & Meta */}
             <div className="flex flex-wrap items-center justify-between gap-3">

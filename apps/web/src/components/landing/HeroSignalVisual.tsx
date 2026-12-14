@@ -33,7 +33,6 @@ export function HeroSignalVisual({
             <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.11em] text-[#15803D]">
               Live Market Evidence
             </span>
-            <span className="h-2 w-2 rounded-full bg-[#4CD63C]" />
           </div>
 
           <div className="space-y-2.5">

@@ -39,6 +39,7 @@ import { PrivyMark } from '@/components/PrivyLogo';
 import { useScryAuth } from '@/components/providers/ScryProviders';
 import { useScryTheme } from '@/components/providers/ThemeProvider';
 import { ScryButton } from '@/components/ScryButton';
+import { NavScrollFadeController } from '@/components/MotionPrimitives';
 import { SkeletonBlock, SkeletonSidebar } from '@/components/ScrySkeleton';
 
 interface NavGroup {
@@ -276,6 +277,7 @@ export function AppShell({
 
   return (
     <div className="min-h-screen bg-[#FAFAFA] text-[#122119]">
+      <NavScrollFadeController topZero={56} fadeEnd={112} selector="[data-app-nav-fade]" />
       {/* Clean Pure-White Top Application Bar (No dark mode switch here; theme lives in Settings) */}
       <header className="sticky top-0 z-30 border-b border-[#ECEFEF] bg-white/95 backdrop-blur-md">
         <div className="flex h-[68px] items-center justify-between gap-4 px-4 sm:px-6">
@@ -291,8 +293,7 @@ export function AppShell({
             <Link href="/" className="inline-flex items-center">
               <ScryLogo variant="lockup" theme={isDark ? 'dark' : 'light'} height={28} />
             </Link>
-            <span className="hidden items-center gap-1.5 rounded-full bg-[#F3F8F4] px-3 py-1 text-[11.5px] font-medium text-[#15803D] sm:inline-flex">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#4CD63C]" />
+            <span className="hidden items-center rounded-full bg-[#F3F8F4] px-3 py-1 text-[11.5px] font-medium text-[#15803D] sm:inline-flex">
               Live Network
             </span>
           </div>
@@ -582,7 +583,7 @@ export function AppShell({
         )}
 
         {/* Main Content Canvas */}
-        <main className="min-w-0 flex-1 px-4 py-6 sm:px-7 lg:px-9 lg:py-8">
+        <main data-app-nav-fade className="min-w-0 flex-1 px-4 py-6 sm:px-7 lg:px-9 lg:py-8">
           <div className="mx-auto max-w-[1220px] space-y-6">
             {syncError && (
               <div className="rounded-[16px] border border-[#EBC5C3] bg-[#FDEEEE] px-4 py-3 text-[13px] text-[#B63B37]">

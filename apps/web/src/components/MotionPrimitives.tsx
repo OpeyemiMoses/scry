@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { usePathname } from 'next/navigation';
 
 /**
  * Smooth entrance glide as sections and cards enter the viewport.
@@ -216,18 +217,35 @@ export function WriteInText({
 }
 
 /**
- * Per-pixel gradual dissolve at the top sticky transparent navbar edge.
- * Content below y = 96px stays 100% opaque; only the exact pixels scrolling
- * upward into the sticky navbar (96px -> 24px) fade smoothly to 0 opacity.
+ * Per-pixel gradual dissolve at the top sticky navbar edge across every Scry page.
+ * Content below y = fadeEnd stays 100% opaque; only the exact pixels scrolling
+ * upward into the sticky navbar (fadeEnd -> topZero) fade smoothly to 0 opacity.
  */
-export function NavScrollFadeController() {
+export function NavScrollFadeController({
+  topZero = 24,
+  fadeEnd = 96,
+  selector,
+}: {
+  topZero?: number;
+  fadeEnd?: number;
+  selector?: string;
+} = {}) {
+  const pathname = usePathname();
+
   useEffect(() => {
     let rafId = 0;
 
+    const getTargets = (): HTMLElement[] => {
+      if (selector) {
+        return Array.from(document.querySelectorAll<HTMLElement>(selector));
+      }
+      const explicit = Array.from(document.querySelectorAll<HTMLElement>('[data-nav-fade]'));
+      if (explicit.length > 0) return explicit;
+      return Array.from(document.querySelectorAll<HTMLElement>('main'));
+    };
+
     const update = () => {
-      const nodes = document.querySelectorAll<HTMLElement>('[data-nav-fade]');
-      const topZero = 24;
-      const fadeEnd = 96;
+      const nodes = getTargets();
 
       nodes.forEach((node) => {
         const rect = node.getBoundingClientRect();
@@ -267,8 +285,12 @@ export function NavScrollFadeController() {
       cancelAnimationFrame(rafId);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
+      getTargets().forEach((node) => {
+        node.style.maskImage = '';
+        node.style.webkitMaskImage = '';
+      });
     };
-  }, []);
+  }, [pathname, topZero, fadeEnd, selector]);
 
   return null;
 }
