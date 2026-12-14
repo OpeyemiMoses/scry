@@ -13,9 +13,12 @@ Scry turns market research into an inspectable, testable, and verifiable process
 Built on **Solana Devnet** and powered by the **CoinGecko API** for the **[Superteam x CoinGecko Long Tail Hackathon](https://superteam.fun/earn/hackathon/long-tail/)** (AI Agents Track).
 
 - **Live App:** **https://scry.devhub.forum** (sign in with Email, Google, or a Solana wallet via Privy, or browse as a Guest)
+- **Live Verified Dossier (Jupiter / JUP):** **https://scry.devhub.forum/dossiers/cb26751a-3b15-4f2b-a945-34e957ab3263**
+- **Independent Verification Page:** **https://scry.devhub.forum/verify/cb26751a-3b15-4f2b-a945-34e957ab3263**
 - **Live API:** **https://scry-api-production.up.railway.app/health**
 - **Solana Devnet Program:** [`CGjG8LVawxkN6bQpu9e1tMNirdKasqBDcgqQ8W4rzrMF`](https://explorer.solana.com/address/CGjG8LVawxkN6bQpu9e1tMNirdKasqBDcgqQ8W4rzrMF?cluster=devnet)
 - **Help & Docs:** **https://scry.devhub.forum/docs** | **How to Use:** **https://scry.devhub.forum/guide**
+- **Hackathon Submission Overview:** [`SUBMISSION.md`](SUBMISSION.md)
 
 Key capabilities live in production:
 
