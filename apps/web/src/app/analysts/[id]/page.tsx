@@ -1,7 +1,8 @@
 'use client';
 
 import { use, useEffect, useState } from 'react';
-import { Award, CheckCircle2, UserCheck, UserPlus, Users } from 'lucide-react';
+import Link from 'next/link';
+import { Award, CheckCircle2, Globe, Lock, UserCheck, UserPlus, Users } from 'lucide-react';
 import { SiteNav } from '@/components/SiteNav';
 import { StatePanel } from '@/components/app/StatePanel';
 import { ScryButton } from '@/components/ScryButton';
@@ -98,16 +99,39 @@ export default function AnalystProfilePage({
             <ScryCard hoverable={false} className="p-7">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <div className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase text-[#15803D]">
-                    <Users className="h-4 w-4" />
+                  <div className="inline-flex flex-wrap items-center gap-2 font-mono text-[11px] font-semibold uppercase text-[#15803D]">
+                    {analyst.isPublic === false ? (
+                      <Lock className="h-4 w-4" />
+                    ) : analyst.isSystemDefault === false ? (
+                      <Globe className="h-4 w-4" />
+                    ) : (
+                      <Users className="h-4 w-4" />
+                    )}
                     <span>
-                      {analyst.kind} · {analyst.role.replace(/_/g, ' ')} · {followerCount}{' '}
+                      {analyst.isPublic === false
+                        ? 'Private Analyst'
+                        : analyst.isSystemDefault === false
+                          ? 'Public Analyst'
+                          : 'Scry Specialist'}{' '}
+                      · {analyst.role.replace(/_/g, ' ')} · {followerCount}{' '}
                       {followerCount === 1 ? 'follower' : 'followers'}
                     </span>
                   </div>
                   <h1 className="mt-2 text-[28px] font-semibold tracking-[-0.025em] text-[#0D3B22]">
                     {analyst.displayName}
                   </h1>
+                  {analyst.creatorProfile && (
+                    <div className="mt-1 text-[13px] text-[#5A7063]">
+                      Published by{' '}
+                      <Link
+                        href={`/researchers/${analyst.creatorProfile.userId}`}
+                        className="font-semibold text-[#0D3B22] hover:text-[#16A34A]"
+                      >
+                        {analyst.creatorProfile.displayName}
+                      </Link>{' '}
+                      <span className="font-mono text-[11.5px]">@{analyst.creatorProfile.handle}</span>
+                    </div>
+                  )}
                   <p className="mt-2 max-w-[64ch] text-[14.5px] leading-relaxed text-[#526A5D]">
                     {analyst.description ||
                       'Specialist analyst operating under blind independent submission protocols.'}
@@ -124,13 +148,30 @@ export default function AnalystProfilePage({
                     {following ? <UserCheck className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}
                     <span>{following ? 'Following' : 'Follow Analyst'}</span>
                   </ScryButton>
-                  <ScryButton href="/app/research/new" variant="primary" size="sm" className="rounded-[14px]">
-                    <span>Include in Council</span>
+                  <ScryButton
+                    href={`/app/research/new?analyst=${analyst.id}`}
+                    variant="primary"
+                    size="sm"
+                    className="rounded-[14px]"
+                  >
+                    <span>Add to Council</span>
                   </ScryButton>
                 </div>
               </div>
 
-              <div className="mt-7 grid grid-cols-2 gap-4 sm:grid-cols-4">
+              <div className="mt-7 grid grid-cols-2 gap-4 sm:grid-cols-5">
+                <div className="rounded-[16px] bg-[#F8F9F8] p-4">
+                  <div className="font-mono text-[10px] uppercase text-[#5A7063]">People Used</div>
+                  <div className="mt-1 tabular-nums text-[22px] font-semibold text-[#15803D]">
+                    {analyst.usageUserCount ?? 0}
+                  </div>
+                </div>
+                <div className="rounded-[16px] bg-[#F8F9F8] p-4">
+                  <div className="font-mono text-[10px] uppercase text-[#5A7063]">Research Runs</div>
+                  <div className="mt-1 tabular-nums text-[22px] font-semibold text-[#0D3B22]">
+                    {analyst.usageRunCount ?? history.length}
+                  </div>
+                </div>
                 <div className="rounded-[16px] bg-[#F8F9F8] p-4">
                   <div className="font-mono text-[10px] uppercase text-[#5A7063]">Brier Score</div>
                   <div className="mt-1 tabular-nums text-[22px] font-semibold text-[#0D3B22]">
@@ -141,12 +182,6 @@ export default function AnalystProfilePage({
                   <div className="font-mono text-[10px] uppercase text-[#5A7063]">Calibration Error</div>
                   <div className="mt-1 tabular-nums text-[22px] font-semibold text-[#0D3B22]">
                     {perf?.calibrationError != null ? Number(perf.calibrationError).toFixed(3) : 'N/A'}
-                  </div>
-                </div>
-                <div className="rounded-[16px] bg-[#F8F9F8] p-4">
-                  <div className="font-mono text-[10px] uppercase text-[#5A7063]">Council Submissions</div>
-                  <div className="mt-1 tabular-nums text-[22px] font-semibold text-[#15803D]">
-                    {history.length}
                   </div>
                 </div>
                 <div className="rounded-[16px] bg-[#F8F9F8] p-4">

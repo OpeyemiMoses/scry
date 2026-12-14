@@ -12,6 +12,7 @@ import {
   eq,
   desc,
   and,
+  or,
   analysts,
   analystVersions,
   analystSpecializations,
@@ -21,12 +22,19 @@ import {
   analystFollowers,
 } from '@scry/database';
 import { requireAuth, requireScope, optionalAuth } from '../middleware/auth.js';
+import { attachAnalystUsageMetrics } from '../lib/analyst-stats.js';
 
 export async function registerAnalystRoutes(app: FastifyInstance) {
   const db = getDb();
 
   app.get('/api/v1/analysts', { preHandler: optionalAuth }, async (req) => {
-    const q = req.query as { kind?: string; role?: string; mine?: string };
+    const q = req.query as {
+      kind?: string;
+      role?: string;
+      mine?: string;
+      scope?: string;
+      includeMine?: string;
+    };
     let rows;
     if (q.mine === 'true') {
       if (!req.auth?.userId) {
@@ -36,6 +44,24 @@ export async function registerAnalystRoutes(app: FastifyInstance) {
         .select()
         .from(analysts)
         .where(eq(analysts.ownerUserId, req.auth.userId))
+        .orderBy(desc(analysts.createdAt));
+    } else if (q.scope === 'scry') {
+      rows = await db
+        .select()
+        .from(analysts)
+        .where(and(eq(analysts.isPublic, true), eq(analysts.isSystemDefault, true)))
+        .orderBy(desc(analysts.createdAt));
+    } else if (q.scope === 'community') {
+      rows = await db
+        .select()
+        .from(analysts)
+        .where(and(eq(analysts.isPublic, true), eq(analysts.isSystemDefault, false)))
+        .orderBy(desc(analysts.createdAt));
+    } else if (q.includeMine === 'true' && req.auth?.userId) {
+      rows = await db
+        .select()
+        .from(analysts)
+        .where(or(eq(analysts.isPublic, true), eq(analysts.ownerUserId, req.auth.userId)))
         .orderBy(desc(analysts.createdAt));
     } else {
       rows = await db
@@ -50,8 +76,10 @@ export async function registerAnalystRoutes(app: FastifyInstance) {
       return true;
     });
 
+    const withUsage = await attachAnalystUsageMetrics(filtered);
+
     const enriched = await Promise.all(
-      filtered.map(async (a) => {
+      withUsage.map(async (a) => {
         const specs = await db.select().from(analystSpecializations).where(eq(analystSpecializations.analystId, a.id));
         const [latestVer] = await db
           .select()
@@ -125,6 +153,10 @@ export async function registerAnalystRoutes(app: FastifyInstance) {
     const { id } = req.params as { id: string };
     const [analyst] = await db.select().from(analysts).where(eq(analysts.id, id));
     if (!analyst) throw new NotFoundError('Analyst', id);
+    if (!analyst.isPublic && analyst.ownerUserId !== req.auth?.userId && req.auth?.role !== 'platform_admin') {
+      throw new ForbiddenError('This analyst is private');
+    }
+    const [enrichedWithUsage] = await attachAnalystUsageMetrics([analyst]);
     const versions = await db
       .select()
       .from(analystVersions)
@@ -142,6 +174,9 @@ export async function registerAnalystRoutes(app: FastifyInstance) {
       data: {
         ...analyst,
         displayName: analyst.name,
+        creatorProfile: enrichedWithUsage?.creatorProfile ?? null,
+        usageUserCount: enrichedWithUsage?.usageUserCount ?? 0,
+        usageRunCount: enrichedWithUsage?.usageRunCount ?? 0,
         specializations: specs.map((s) => s.specialization),
         toolPermissions: tools,
         versions,
@@ -203,14 +238,24 @@ export async function registerAnalystRoutes(app: FastifyInstance) {
     return reply.status(201).send({ ok: true, data: ver });
   });
 
-  app.get('/api/v1/analysts/:id/performance', async (req) => {
+  app.get('/api/v1/analysts/:id/performance', { preHandler: optionalAuth }, async (req) => {
     const { id } = req.params as { id: string };
+    const [analyst] = await db.select().from(analysts).where(eq(analysts.id, id));
+    if (!analyst) throw new NotFoundError('Analyst', id);
+    if (!analyst.isPublic && analyst.ownerUserId !== req.auth?.userId && req.auth?.role !== 'platform_admin') {
+      throw new ForbiddenError('This analyst is private');
+    }
     const rows = await db.select().from(analystPerformance).where(eq(analystPerformance.analystId, id));
     return { ok: true, data: rows };
   });
 
-  app.get('/api/v1/analysts/:id/history', async (req) => {
+  app.get('/api/v1/analysts/:id/history', { preHandler: optionalAuth }, async (req) => {
     const { id } = req.params as { id: string };
+    const [analyst] = await db.select().from(analysts).where(eq(analysts.id, id));
+    if (!analyst) throw new NotFoundError('Analyst', id);
+    if (!analyst.isPublic && analyst.ownerUserId !== req.auth?.userId && req.auth?.role !== 'platform_admin') {
+      throw new ForbiddenError('This analyst is private');
+    }
     const subs = await db
       .select()
       .from(analystSubmissions)
@@ -222,6 +267,11 @@ export async function registerAnalystRoutes(app: FastifyInstance) {
 
   app.post('/api/v1/analysts/:id/follow', { preHandler: requireAuth }, async (req) => {
     const { id } = req.params as { id: string };
+    const [analyst] = await db.select().from(analysts).where(eq(analysts.id, id));
+    if (!analyst) throw new NotFoundError('Analyst', id);
+    if (!analyst.isPublic && analyst.ownerUserId !== req.auth!.userId) {
+      throw new ForbiddenError('Cannot follow a private analyst');
+    }
     const existing = await db
       .select()
       .from(analystFollowers)

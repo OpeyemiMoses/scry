@@ -73,6 +73,17 @@ export interface LiveAnalyst {
   kind: string;
   description?: string | null;
   specializations?: string[];
+  ownerUserId?: string | null;
+  isSystemDefault?: boolean;
+  isPublic?: boolean;
+  creatorProfile?: {
+    userId: string;
+    displayName: string;
+    handle: string;
+  } | null;
+  usageUserCount?: number;
+  usageRunCount?: number;
+  followerCount?: number;
 }
 
 export interface LandingData {

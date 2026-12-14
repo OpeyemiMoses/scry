@@ -8,6 +8,7 @@ import {
 import {
   getDb,
   eq,
+  and,
   inArray,
   desc,
   researchInquiries,
@@ -204,12 +205,17 @@ export class ResearchOrchestrator {
       // 2. Select independent Analyst Council members
       let selectedAnalysts =
         inquiry.selectedAnalystIds && inquiry.selectedAnalystIds.length > 0
-          ? await db.select().from(analysts).where(inArray(analysts.id, inquiry.selectedAnalystIds))
+          ? (await db.select().from(analysts).where(inArray(analysts.id, inquiry.selectedAnalystIds))).filter(
+              (a) => a.isPublic || a.ownerUserId === inquiry.authorUserId
+            )
           : [];
 
       if (selectedAnalysts.length === 0) {
         const defaultRoles = DEPTH_ROLE_DEFAULTS[inquiry.depth] ?? DEPTH_ROLE_DEFAULTS.standard!;
-        selectedAnalysts = await db.select().from(analysts).where(inArray(analysts.role, defaultRoles));
+        selectedAnalysts = await db
+          .select()
+          .from(analysts)
+          .where(and(eq(analysts.isSystemDefault, true), inArray(analysts.role, defaultRoles)));
       }
 
       if (selectedAnalysts.length === 0) {

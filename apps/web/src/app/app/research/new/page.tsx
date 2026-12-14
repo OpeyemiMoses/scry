@@ -1,8 +1,9 @@
 'use client';
 
 import { Suspense, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowRight, Check, FlaskConical, Lock, Users, Wallet } from 'lucide-react';
+import { ArrowRight, Check, FlaskConical, Globe, Lock, Plus, Users, Wallet, X } from 'lucide-react';
 import { ScryMascot } from '@scry/ui';
 import { AppShell } from '@/components/app/AppShell';
 import { AssetAvatar } from '@/components/AssetAvatar';
@@ -69,17 +70,52 @@ function NewResearchInner() {
 
   const [analysts, setAnalysts] = useState<LiveAnalyst[]>([]);
   const [selectedAnalystIds, setSelectedAnalystIds] = useState<string[]>([]);
+  const [councilTab, setCouncilTab] = useState<'scry' | 'public' | 'private'>('scry');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const preselectAnalystId = params.get('analyst');
 
   useEffect(() => {
-    clientApiFetch<LiveAnalyst[]>('/api/v1/analysts').then((res) => {
+    clientApiFetch<LiveAnalyst[]>('/api/v1/analysts?includeMine=true').then((res) => {
       if (res.ok && Array.isArray(res.data)) {
-        setAnalysts(res.data);
-        setSelectedAnalystIds(res.data.slice(0, 3).map((a) => a.id));
+        const list = res.data;
+        setAnalysts(list);
+        const scryDefaults = list.filter((a) => a.isSystemDefault !== false);
+        setSelectedAnalystIds((prev) => {
+          const base =
+            prev.length > 0
+              ? prev
+              : (scryDefaults.length > 0 ? scryDefaults : list).slice(0, 3).map((a) => a.id);
+          if (
+            preselectAnalystId &&
+            list.some((a) => a.id === preselectAnalystId) &&
+            !base.includes(preselectAnalystId)
+          ) {
+            return [...base, preselectAnalystId];
+          }
+          return base;
+        });
       }
     });
-  }, []);
+  }, [user?.id, preselectAnalystId]);
+
+  const scryAnalysts = analysts.filter((a) => a.isSystemDefault !== false);
+  const publicCommunityAnalysts = analysts.filter(
+    (a) => a.isSystemDefault === false && a.isPublic !== false
+  );
+  const myPrivateAnalysts = analysts.filter(
+    (a) => a.isSystemDefault === false && a.isPublic === false && user && a.ownerUserId === user.id
+  );
+  const activeTabAnalysts =
+    councilTab === 'scry'
+      ? scryAnalysts
+      : councilTab === 'public'
+        ? publicCommunityAnalysts
+        : myPrivateAnalysts;
+  const selectedAnalystObjects = analysts.filter((a) => selectedAnalystIds.includes(a.id));
+  const selectedScryCount = scryAnalysts.filter((a) => selectedAnalystIds.includes(a.id)).length;
+  const selectedPublicCount = publicCommunityAnalysts.filter((a) => selectedAnalystIds.includes(a.id)).length;
+  const selectedPrivateCount = myPrivateAnalysts.filter((a) => selectedAnalystIds.includes(a.id)).length;
 
   const toggleAnalyst = (id: string) => {
     setSelectedAnalystIds((prev) =>
@@ -379,45 +415,200 @@ function NewResearchInner() {
                   Step 3: Select Independent Analyst Council
                 </h2>
                 <p className="mt-1 text-[13.5px] text-[#5A7063]">
-                  Each selected specialist receives the exact same CoinGecko snapshot blind to peer outputs.
+                  Pick built-in Scry specialists and add any community-published Public Analysts to run together on the same CoinGecko snapshot.
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                {analysts.map((a) => {
-                  const selected = selectedAnalystIds.includes(a.id);
-                  return (
-                    <button
-                      key={a.id}
-                      type="button"
-                      onClick={() => toggleAnalyst(a.id)}
-                      className={`flex items-start justify-between gap-2 rounded-[14px] border p-3.5 text-left transition-colors ${
-                        selected
-                          ? 'border-[#16A34A] bg-[#EAF8EE]'
-                          : 'border-[#D6E4DA] bg-white hover:border-[#9ED4AE]'
+              {/* Combined Selected Council Strip */}
+              {selectedAnalystObjects.length > 0 && (
+                <div className="rounded-[14px] border border-[#E6EAE7] bg-[#F8F9F8] p-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-[#556B5E]">
+                    <span className="font-semibold text-[#0D3B22]">
+                      Selected Council ({selectedAnalystObjects.length})
+                    </span>
+                    <span className="font-mono text-[11px] tabular-nums">
+                      {selectedScryCount} Scry
+                      {selectedPublicCount > 0 ? ` · ${selectedPublicCount} Public` : ''}
+                      {selectedPrivateCount > 0 ? ` · ${selectedPrivateCount} Private` : ''}
+                    </span>
+                  </div>
+                  <div className="mt-2.5 flex flex-wrap gap-1.5">
+                    {selectedAnalystObjects.map((a) => (
+                      <span
+                        key={a.id}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[#CBE7D3] bg-white px-2.5 py-1 text-[11.5px] font-medium text-[#0D3B22]"
+                      >
+                        <span>{a.displayName}</span>
+                        {a.isSystemDefault === false && (
+                          <span className="rounded-full bg-[#EAF8EE] px-1.5 py-0.2 text-[10px] font-semibold text-[#15803D]">
+                            {a.isPublic === false ? 'Private' : 'Public'}
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => toggleAnalyst(a.id)}
+                          aria-label={`Remove ${a.displayName}`}
+                          className="cursor-pointer text-[#64786C] hover:text-[#B63B37]"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Analyst Source Tabs */}
+              <div className="flex flex-wrap items-center gap-2 border-b border-[#EDF4EF] pb-3">
+                <button
+                  type="button"
+                  onClick={() => setCouncilTab('scry')}
+                  className={`inline-flex cursor-pointer items-center gap-2 rounded-[12px] px-3.5 py-2 text-[12.5px] font-semibold transition-colors ${
+                    councilTab === 'scry'
+                      ? 'bg-[#0D3B22] text-white'
+                      : 'border border-[#E6EAE7] bg-white text-[#4A6355] hover:border-[#B9DFC4]'
+                  }`}
+                >
+                  <Users className="h-3.5 w-3.5" />
+                  <span>Scry Analysts</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 font-mono text-[10.5px] tabular-nums ${
+                      councilTab === 'scry'
+                        ? 'bg-white/15 text-white'
+                        : 'bg-[#F2F4F3] text-[#556B5E]'
+                    }`}
+                  >
+                    {selectedScryCount}/{scryAnalysts.length}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setCouncilTab('public')}
+                  className={`inline-flex cursor-pointer items-center gap-2 rounded-[12px] px-3.5 py-2 text-[12.5px] font-semibold transition-colors ${
+                    councilTab === 'public'
+                      ? 'bg-[#0D3B22] text-white'
+                      : 'border border-[#E6EAE7] bg-white text-[#4A6355] hover:border-[#B9DFC4]'
+                  }`}
+                >
+                  <Globe className="h-3.5 w-3.5" />
+                  <span>Public Analysts</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 font-mono text-[10.5px] tabular-nums ${
+                      councilTab === 'public'
+                        ? 'bg-white/15 text-white'
+                        : selectedPublicCount > 0
+                          ? 'bg-[#EAF8EE] text-[#15803D]'
+                          : 'bg-[#F2F4F3] text-[#556B5E]'
+                    }`}
+                  >
+                    {selectedPublicCount > 0
+                      ? `${selectedPublicCount} added`
+                      : publicCommunityAnalysts.length}
+                  </span>
+                </button>
+
+                {myPrivateAnalysts.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setCouncilTab('private')}
+                    className={`inline-flex cursor-pointer items-center gap-2 rounded-[12px] px-3.5 py-2 text-[12.5px] font-semibold transition-colors ${
+                      councilTab === 'private'
+                        ? 'bg-[#0D3B22] text-white'
+                        : 'border border-[#E6EAE7] bg-white text-[#4A6355] hover:border-[#B9DFC4]'
+                    }`}
+                  >
+                    <Lock className="h-3.5 w-3.5" />
+                    <span>My Private</span>
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 font-mono text-[10.5px] tabular-nums ${
+                        councilTab === 'private'
+                          ? 'bg-white/15 text-white'
+                          : 'bg-[#F2F4F3] text-[#556B5E]'
                       }`}
                     >
-                      <div>
-                        <div className="text-[13.5px] font-semibold text-[#0D3B22]">
-                          {a.displayName}
-                        </div>
-                        <div className="mt-0.5 font-mono text-[10px] uppercase text-[#5A7063]">
-                          {a.role.replace(/_/g, ' ')}
-                        </div>
-                      </div>
-                      <span
-                        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
+                      {selectedPrivateCount > 0
+                        ? `${selectedPrivateCount} added`
+                        : myPrivateAnalysts.length}
+                    </span>
+                  </button>
+                )}
+              </div>
+
+              {activeTabAnalysts.length > 0 ? (
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {activeTabAnalysts.map((a) => {
+                    const selected = selectedAnalystIds.includes(a.id);
+                    const usedBy = a.usageUserCount ?? 0;
+                    return (
+                      <button
+                        key={a.id}
+                        type="button"
+                        onClick={() => toggleAnalyst(a.id)}
+                        className={`flex cursor-pointer items-start justify-between gap-2 rounded-[14px] border p-3.5 text-left transition-colors ${
                           selected
-                            ? 'border-[#16A34A] bg-[#16A34A] text-white'
-                            : 'border-[#C9DBCE] bg-white'
+                            ? 'border-[#16A34A] bg-[#EAF8EE]'
+                            : 'border-[#D6E4DA] bg-white hover:border-[#9ED4AE]'
                         }`}
                       >
-                        {selected && <Check className="h-3.5 w-3.5" />}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+                        <div className="min-w-0">
+                          <div className="text-[13.5px] font-semibold text-[#0D3B22]">
+                            {a.displayName}
+                          </div>
+                          <div className="mt-0.5 font-mono text-[10px] uppercase text-[#5A7063]">
+                            {a.role.replace(/_/g, ' ')}
+                          </div>
+                          {councilTab === 'public' && (
+                            <div className="mt-1.5 space-y-0.5">
+                              {a.description && (
+                                <p className="line-clamp-2 text-[11.5px] leading-snug text-[#556B5E]">
+                                  {a.description}
+                                </p>
+                              )}
+                              <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[11px] text-[#64786C]">
+                                {a.creatorProfile && (
+                                  <span>by {a.creatorProfile.displayName}</span>
+                                )}
+                                <span>·</span>
+                                <span className="font-mono tabular-nums">
+                                  {usedBy} {usedBy === 1 ? 'person' : 'people'} used
+                                </span>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                        <span
+                          className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
+                            selected
+                              ? 'border-[#16A34A] bg-[#16A34A] text-white'
+                              : 'border-[#C9DBCE] bg-white text-[#556B5E]'
+                          }`}
+                        >
+                          {selected ? <Check className="h-3.5 w-3.5" /> : <Plus className="h-3 w-3" />}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="rounded-[16px] border border-dashed border-[#D6E4DA] bg-[#FAFAFA] p-6 text-center">
+                  <div className="text-[14px] font-semibold text-[#0D3B22]">
+                    No public community analysts published yet
+                  </div>
+                  <p className="mt-1 text-[12.5px] text-[#556B5E]">
+                    Be the first to publish a public AI analyst so anyone on Scry can add it alongside Scry specialists.
+                  </p>
+                  <div className="mt-3">
+                    <Link
+                      href="/app/analysts"
+                      className="scry-underline-draw inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#15803D]"
+                    >
+                      <span>Create &amp; Publish an Analyst</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-3 pt-1">
                 <button

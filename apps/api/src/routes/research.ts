@@ -13,6 +13,7 @@ import {
 import {
   getDb,
   eq,
+  and,
   desc,
   asc,
   inArray,
@@ -46,9 +47,24 @@ export async function registerResearchRoutes(
       if (!isMember) throw new ForbiddenError('Not a member of specified organization');
     }
 
-    let selectedAnalystIds = data.analystIds ?? [];
-    if (selectedAnalystIds.length === 0 && data.specialistRoles && data.specialistRoles.length > 0) {
-      const matched = await db.select().from(analysts).where(inArray(analysts.role, data.specialistRoles));
+    let selectedAnalystIds = Array.from(new Set(data.analystIds ?? []));
+    if (selectedAnalystIds.length > 0) {
+      const requestedAnalysts = await db
+        .select()
+        .from(analysts)
+        .where(inArray(analysts.id, selectedAnalystIds));
+      const unauthorized = requestedAnalysts.find(
+        (a) => !a.isPublic && a.ownerUserId !== req.auth!.userId && req.auth!.role !== 'platform_admin'
+      );
+      if (unauthorized) {
+        throw new ForbiddenError('Cannot include a private analyst owned by another user');
+      }
+      selectedAnalystIds = requestedAnalysts.map((a) => a.id);
+    } else if (data.specialistRoles && data.specialistRoles.length > 0) {
+      const matched = await db
+        .select()
+        .from(analysts)
+        .where(and(eq(analysts.isSystemDefault, true), inArray(analysts.role, data.specialistRoles)));
       selectedAnalystIds = matched.map((a) => a.id);
     }
 
